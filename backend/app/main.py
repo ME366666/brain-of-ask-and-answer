@@ -1,0 +1,91 @@
+import asyncio
+import json
+import logging
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from tortoise import Tortoise
+
+from . import config, storage
+from .graph import events
+from .identity import current, LABELS
+from .schemas import Ask, Identity, Result
+
+@asynccontextmanager
+async def lifespan(app):
+    await Tortoise.init(db_url=config.DB_URL, modules={"models": ["backend.app.storage"]})
+    await Tortoise.generate_schemas(safe=True)
+    try:
+        yield
+    finally:
+        await Tortoise.close_connections()
+
+app = FastAPI(title="问答大脑 · T7-2", version="0.1.0", lifespan=lifespan)
+
+@app.get("/api/health")
+async def health():
+    return {"ok": True, "search": config.MODE, "auth": "demo",
+            "store": config.DB_URL.split(":")[0], "generation": "extract"}
+
+@app.get("/api/knowledge-bases")
+async def bases(actor: Identity = Depends(current)):
+    return [{"id": i, "name": LABELS[i]} for i in actor.kb_ids]
+
+@app.get("/api/sessions")
+async def sessions(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
+                   actor: Identity = Depends(current)):
+    return await storage.owned(actor).order_by("-created", "-id").offset((page-1)*size).limit(size).values(
+        "id", "kb_id", "title", "created")
+
+@app.get("/api/sessions/{sid}/messages")
+async def messages(sid: str, page: int = Query(1, ge=1), size: int = Query(50, ge=1, le=100),
+                   actor: Identity = Depends(current)):
+    await storage.load_session(actor, sid)
+    return await storage.Turn.filter(session_id=sid).order_by("id").offset((page-1)*size).limit(size).values(
+        "question", "result")
+
+@app.get("/api/citations/{request_id}/{index}")
+async def citation(request_id: str, index: int, actor: Identity = Depends(current)):
+    turn = await storage.Turn.filter(request_id=request_id, session__tenant=actor.tenant_id,
+                                     session__owner=actor.user_id, session__kb_id__in=actor.kb_ids).first()
+    if turn is None or not 1 <= index <= len(turn.result["citations"]):
+        raise HTTPException(404, "未找到可访问的引用")
+    return turn.result["citations"][index-1]
+
+@app.post("/api/chat", response_model=Result)
+async def chat(ask: Ask, actor: Identity = Depends(current)):
+    state = await storage.prepare(actor, ask)
+    async for kind, value in events(state):
+        if kind == "result":
+            await storage.save(ask.question, value)
+            return value
+
+def packet(kind, data):
+    return f"event: {kind}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+@app.post("/api/chat/stream", response_class=StreamingResponse,
+          responses={200: {"content": {"text/event-stream": {}}}})
+async def stream(ask: Ask, actor: Identity = Depends(current)):
+    state = await storage.prepare(actor, ask)
+    async def send():
+        try:
+            async for kind, value in events(state):
+                if kind == "progress":
+                    yield packet(kind, value)
+                else:
+                    if value.status == "answered":
+                        for char in value.answer:
+                            yield packet("delta", {"text": char})
+                            await asyncio.sleep(.009)
+                    await storage.save(ask.question, value)
+                    yield packet("done", value.model_dump())
+        except Exception:
+            logging.getLogger("uvicorn.error").exception("stream failed %s", state["request_id"])
+            yield packet("error", {"request_id": state["request_id"], "message": "请求失败，请重试"})
+    return StreamingResponse(send(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+web = config.ROOT / "backend/web"
+if (web / "index.html").exists():
+    app.mount("/", StaticFiles(directory=web, html=True), name="web")

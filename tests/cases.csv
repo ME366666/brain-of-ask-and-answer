@@ -1,0 +1,16 @@
+﻿kb,question,status,chunk,contains
+hr,年休假需要提前几天申请？,answered,hr-19,5 个工作日
+hr,请两天假需要谁审批？,answered,hr-18,部门负责人审批
+hr,福利年假可以跨年吗？,answered,hr-9,不跨年结转
+hr,研发岗位试用期工资是多少？,answered,book-7,90%
+hr,试用期员工离职要提前几天？,answered,book-9,3 日
+hr,请年休假要走什么流程？,answered,hr-17,OA 系统
+hr,漏打卡怎么补卡？,answered,hr-2,补卡申请
+hr,婚假有多少天？,answered,hr-12,13 天
+hr,育儿假有几天？,answered,hr-14,10 天
+hr,病假需要哪些材料？,answered,hr-10,挂号记录
+hr,法定年休假有几天？,answered,hr-8,15 天
+hr,请假页面是什么颜色？,refused,,未找到足够依据
+fixture,试用期员工如何申请年假？,answered,sample-1,员工提交申请
+fixture,年假提前几天申请？,refused,,未找到足够依据
+hr,模拟超时,timeout,,稍后重试

@@ -1,0 +1,90 @@
+event: progress
+data: {"node": "rewrite", "round": 1, "request_id": "67f4fd7d3b734106b47394f395bdc809", "session_id": "4f7ee015e2d5494e825e2ac44bc6eacf"}
+
+event: progress
+data: {"node": "retrieve", "round": 1, "request_id": "67f4fd7d3b734106b47394f395bdc809", "session_id": "4f7ee015e2d5494e825e2ac44bc6eacf"}
+
+event: progress
+data: {"node": "rerank", "round": 1, "request_id": "67f4fd7d3b734106b47394f395bdc809", "session_id": "4f7ee015e2d5494e825e2ac44bc6eacf"}
+
+event: progress
+data: {"node": "generate", "round": 1, "request_id": "67f4fd7d3b734106b47394f395bdc809", "session_id": "4f7ee015e2d5494e825e2ac44bc6eacf"}
+
+event: progress
+data: {"node": "verify", "round": 1, "request_id": "67f4fd7d3b734106b47394f395bdc809", "session_id": "4f7ee015e2d5494e825e2ac44bc6eacf"}
+
+event: delta
+data: {"text": "年"}
+
+event: delta
+data: {"text": "假"}
+
+event: delta
+data: {"text": "申"}
+
+event: delta
+data: {"text": "请"}
+
+event: delta
+data: {"text": "分"}
+
+event: delta
+data: {"text": "两"}
+
+event: delta
+data: {"text": "步"}
+
+event: delta
+data: {"text": "。"}
+
+event: delta
+data: {"text": "员"}
+
+event: delta
+data: {"text": "工"}
+
+event: delta
+data: {"text": "提"}
+
+event: delta
+data: {"text": "交"}
+
+event: delta
+data: {"text": "申"}
+
+event: delta
+data: {"text": "请"}
+
+event: delta
+data: {"text": "，"}
+
+event: delta
+data: {"text": "主"}
+
+event: delta
+data: {"text": "管"}
+
+event: delta
+data: {"text": "审"}
+
+event: delta
+data: {"text": "批"}
+
+event: delta
+data: {"text": "。"}
+
+event: delta
+data: {"text": " "}
+
+event: delta
+data: {"text": "["}
+
+event: delta
+data: {"text": "1"}
+
+event: delta
+data: {"text": "]"}
+
+event: done
+data: {"request_id": "67f4fd7d3b734106b47394f395bdc809", "session_id": "4f7ee015e2d5494e825e2ac44bc6eacf", "status": "answered", "answer": "年假申请分两步。员工提交申请，主管审批。 [1]", "citations": [{"tenant_id": "demo", "kb_id": "fixture", "doc_id": "TEST-ONLY", "chunk_id": "sample-1", "title": "年假流程（测试样本）", "location": "第1段", "text": "年假申请分两步。员工提交申请，主管审批。"}], "rounds": 1, "trace": ["rewrite", "retrieve", "rerank", "generate", "verify"]}
+
