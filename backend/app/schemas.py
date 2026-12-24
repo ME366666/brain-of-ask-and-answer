@@ -63,6 +63,9 @@ class QAState(TypedDict, total=False):
     hits: SearchOut
     evidence: list[Chunk]
     draft: str
+    claims: list[dict]
+    failure: str
+    tried: list[tuple[str, str, str]]
     verified: bool
     reason: str
     answer: str

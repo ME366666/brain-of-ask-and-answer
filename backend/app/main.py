@@ -26,7 +26,8 @@ app = FastAPI(title="问答大脑 · T7-2", version="0.1.0", lifespan=lifespan)
 @app.get("/api/health")
 async def health():
     return {"ok": True, "search": config.MODE, "auth": "demo",
-            "store": config.DB_URL.split(":")[0], "generation": "extract"}
+            "store": config.DB_URL.split(":")[0], "generation": config.GENERATION,
+            "model": config.MODEL if config.GENERATION == "deepseek" else None}
 
 @app.get("/api/knowledge-bases")
 async def bases(actor: Identity = Depends(current)):

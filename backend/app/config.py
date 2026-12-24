@@ -3,6 +3,7 @@ import os
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
+from .credentials import local_key
 
 ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / ".env")
@@ -20,5 +21,16 @@ if MODE == "http":
     ):
         raise RuntimeError("Remote adapter needs HTTPS and a separate token")
 MAX_ROUNDS = 3
-ROUND_LIMIT = 360
-TOTAL_LIMIT = 800
+
+GENERATION = os.getenv("GENERATION_MODE", "auto")
+if GENERATION not in {"auto", "extract", "deepseek"}:
+    raise RuntimeError("Invalid GENERATION_MODE")
+API_KEY = "" if GENERATION == "extract" else (os.getenv("DEEPSEEK_API_KEY", "").strip() or local_key())
+if GENERATION == "auto":
+    GENERATION = "deepseek" if API_KEY else "extract"
+MODEL = os.getenv("DEEPSEEK_MODEL", "deepseek-flash")
+MODEL_TIMEOUT = float(os.getenv("DEEPSEEK_TIMEOUT", "25"))
+ROUND_LIMIT = int(os.getenv("QA_MAX_OUTPUT_TOKENS", "512"))
+TOTAL_LIMIT = int(os.getenv("QA_TOTAL_TOKENS", "8192"))
+if not (0 < MODEL_TIMEOUT <= 120 and 0 < ROUND_LIMIT <= 4096 and TOTAL_LIMIT > 0):
+    raise RuntimeError("Invalid generation limits")

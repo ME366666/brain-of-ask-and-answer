@@ -1,7 +1,7 @@
 import os
 import pytest
 from fastapi.testclient import TestClient
-os.environ.update(DB_URL="sqlite://:memory:", SEARCH_MODE="local", TASK1_TOKEN="local-adapter")
+os.environ.update(GENERATION_MODE="extract", DB_URL="sqlite://:memory:", SEARCH_MODE="local", TASK1_TOKEN="local-adapter")
 from backend.app.main import app
 
 @pytest.fixture(scope="module")

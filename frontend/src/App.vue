@@ -82,7 +82,7 @@ onMounted(async () => {
         <select v-model="kb" :disabled="busy" @change="reset" aria-label="选择知识库">
           <option v-for="b in bases" :key="b.id" :value="b.id">{{b.name}}</option>
         </select>
-        <span>{{health ? (health.search==='local' ? '本地样本' : '接口联调') : '连接中'}} · 原文摘录</span>
+        <span>{{health ? (health.search==='local' ? '本地样本' : '接口联调') : '连接中'}} · {{health?.generation==='deepseek' ? 'DeepSeek Flash' : '原文摘录'}}</span>
       </header>
       <section ref="feed">
         <div class="welcome" v-if="!rows.length">
@@ -111,7 +111,7 @@ onMounted(async () => {
           <textarea v-model="input" aria-label="输入问题" placeholder="输入问题，按 Enter 发送" maxlength="1000" rows="2" @keydown.enter.exact="e=>{if(!e.isComposing){e.preventDefault();submit(input)}}" />
           <button type="submit" :disabled="busy">{{busy?'处理中':'发送 ↑'}}</button>
         </form>
-        <small>仅供本地开发 · 只使用所选知识库的测试片段</small>
+        <small>{{health?.generation==='deepseek' ? '问题和命中片段将发往 DeepSeek，请勿输入敏感信息' : '本地摘录 · 不调用外部模型'}}</small>
       </footer>
     </main>
   </div>
