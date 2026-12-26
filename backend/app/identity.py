@@ -1,4 +1,4 @@
-"""本地冒烟测试身份。C 接入组内身份与权限服务，外部身份映射可选。"""
+from . import accounts
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from .schemas import Identity
@@ -11,17 +11,18 @@ DEMO = {
 LABELS = {"hr": "人事制度", "fixture": "流程样本 · 缺失天数", "sandbox": "隔离测试库"}
 security = HTTPBearer(auto_error=False)
 
-def current(auth: HTTPAuthorizationCredentials | None = Depends(security)) -> Identity:
-    user = DEMO.get(auth.credentials if auth else "")
-    if user is None:
-        raise HTTPException(401, "登录凭证无效或已过期")
-    return user
+async def current(auth: HTTPAuthorizationCredentials | None = Depends(security)) -> Identity:
+    if accounts.ALLOW_DEMO and auth and auth.credentials in DEMO:
+        return DEMO[auth.credentials]
+    user = (await accounts.resolve(auth)).account
+    return Identity(tenant_id=user.tenant, user_id=user.id, kb_ids=user.kb_ids)
 
-def trace_actor(auth: HTTPAuthorizationCredentials | None = Depends(security)):
+
+async def trace_actor(auth: HTTPAuthorizationCredentials | None = Depends(security)):
     """本地运维令牌只能查看 demo 请求摘要。C 接入角色鉴权时统一替换。"""
-    if auth and auth.credentials == "demo-ops":
+    if accounts.ALLOW_DEMO and auth and auth.credentials == "demo-ops":
         return Identity(user_id="ops", tenant_id="demo", kb_ids=["hr", "fixture"]), True
-    return current(auth), False
+    return await current(auth), False
 
 
 def authorize(user: Identity, kb_id: str):

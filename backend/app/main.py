@@ -3,20 +3,24 @@ import json
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, JSONResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.staticfiles import StaticFiles
 from tortoise import Tortoise
 
 from . import config, storage
 from .graph import events
 from .api.diagnostics import router
+from .api.auth import router as auth_router
+from . import accounts
 from .services.observability import Run
 from .identity import current, LABELS
 from .schemas import Ask, Identity, Result
 
 @asynccontextmanager
 async def lifespan(app):
-    await Tortoise.init(db_url=config.DB_URL, modules={"models": ["backend.app.storage"]})
+    await Tortoise.init(db_url=config.DB_URL, modules={"models": ["backend.app.storage", "backend.app.accounts"]})
     await Tortoise.generate_schemas(safe=True)
     try:
         yield
@@ -25,10 +29,20 @@ async def lifespan(app):
 
 app = FastAPI(title="问答大脑 · T7-2", version="0.2.0", lifespan=lifespan)
 app.include_router(router)
+app.include_router(auth_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    # Do not echo passwords or malformed login bodies in validation errors.
+    if request.url.path.startswith("/api/auth/"):
+        return JSONResponse({"detail": "Invalid account request"}, status_code=422)
+    return await request_validation_exception_handler(request, exc)
+
 
 @app.get("/api/health")
 async def health():
-    return {"ok": True, "search": config.MODE, "auth": "demo",
+    return {"ok": True, "search": config.MODE, "auth": "demo" if accounts.ALLOW_DEMO else "jwt",
             "store": config.DB_URL.split(":")[0], "generation": config.GENERATION,
             "model": config.MODEL if config.GENERATION == "deepseek" else None}
 
