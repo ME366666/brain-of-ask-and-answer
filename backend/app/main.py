@@ -9,6 +9,8 @@ from tortoise import Tortoise
 
 from . import config, storage
 from .graph import events
+from .api.diagnostics import router
+from .services.observability import Run
 from .identity import current, LABELS
 from .schemas import Ask, Identity, Result
 
@@ -21,7 +23,8 @@ async def lifespan(app):
     finally:
         await Tortoise.close_connections()
 
-app = FastAPI(title="问答大脑 · T7-2", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="问答大脑 · T7-2", version="0.2.0", lifespan=lifespan)
+app.include_router(router)
 
 @app.get("/api/health")
 async def health():
@@ -57,9 +60,10 @@ async def citation(request_id: str, index: int, actor: Identity = Depends(curren
 @app.post("/api/chat", response_model=Result)
 async def chat(ask: Ask, actor: Identity = Depends(current)):
     state = await storage.prepare(actor, ask)
-    async for kind, value in events(state):
+    run = Run()
+    async for kind, value in events(state, run):
         if kind == "result":
-            await storage.save(ask.question, value)
+            await storage.save(ask.question, value, run.summary)
             return value
 
 def packet(kind, data):
@@ -69,9 +73,10 @@ def packet(kind, data):
           responses={200: {"content": {"text/event-stream": {}}}})
 async def stream(ask: Ask, actor: Identity = Depends(current)):
     state = await storage.prepare(actor, ask)
+    run = Run()
     async def send():
         try:
-            async for kind, value in events(state):
+            async for kind, value in events(state, run):
                 if kind == "progress":
                     yield packet(kind, value)
                 else:
@@ -79,7 +84,7 @@ async def stream(ask: Ask, actor: Identity = Depends(current)):
                         for char in value.answer:
                             yield packet("delta", {"text": char})
                             await asyncio.sleep(.009)
-                    await storage.save(ask.question, value)
+                    await storage.save(ask.question, value, run.summary)
                     yield packet("done", value.model_dump())
         except Exception:
             logging.getLogger("uvicorn.error").exception("stream failed %s", state["request_id"])

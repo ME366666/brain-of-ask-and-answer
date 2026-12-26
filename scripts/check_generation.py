@@ -1,6 +1,6 @@
 """显式联网测试，仅发合成题及其测试片段。默认 pytest 永不调用模型。"""
 import os
-os.environ.update(DB_URL="sqlite://:memory:", SEARCH_MODE="local", GENERATION_MODE="deepseek")
+os.environ.update(DB_URL="sqlite://:memory:", SEARCH_MODE="mock", GENERATION_MODE="deepseek")
 from fastapi.testclient import TestClient
 from backend.app.main import app
 from backend.app import config

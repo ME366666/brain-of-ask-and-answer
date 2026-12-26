@@ -1,0 +1,55 @@
+{
+  "request_id": "trial-eval-001",
+  "trace": [
+    "rewrite",
+    "retrieve",
+    "rerank",
+    "generate",
+    "verify"
+  ],
+  "retries": 0,
+  "status": "answered",
+  "cause": "answered",
+  "latency_ms": 9,
+  "search": "local",
+  "generation": "extract",
+  "model": null,
+  "token_usage": null,
+  "extract_chars": 24,
+  "question": "年假如何申请？",
+  "kb_id": "fixture",
+  "top_k": 5,
+  "attempts": [
+    {
+      "query": "年假如何申请？",
+      "retrieved": [
+        {
+          "doc_id": "TEST-ONLY",
+          "chunk_id": "sample-1",
+          "rank": 1,
+          "bm25_rank": 1,
+          "vector_rank": 1
+        }
+      ],
+      "contexts": [
+        {
+          "doc_id": "TEST-ONLY",
+          "chunk_id": "sample-1",
+          "title": "年假流程（测试样本）",
+          "location": "第1段",
+          "text": "年假申请分两步。员工提交申请，主管审批。"
+        }
+      ]
+    }
+  ],
+  "answer": "年假申请分两步。员工提交申请，主管审批。 [1]",
+  "citations": [
+    {
+      "doc_id": "TEST-ONLY",
+      "chunk_id": "sample-1",
+      "title": "年假流程（测试样本）",
+      "location": "第1段",
+      "text": "年假申请分两步。员工提交申请，主管审批。"
+    }
+  ]
+}

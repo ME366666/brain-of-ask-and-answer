@@ -2,9 +2,102 @@
   "openapi": "3.1.0",
   "info": {
     "title": "问答大脑 · T7-2",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "paths": {
+    "/api/evaluation/query": {
+      "post": {
+        "tags": [
+          "追踪与评测"
+        ],
+        "summary": "Query",
+        "operationId": "query_api_evaluation_query_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/requests/{request_id}": {
+      "get": {
+        "tags": [
+          "追踪与评测"
+        ],
+        "summary": "Trace",
+        "operationId": "trace_api_requests__request_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trace"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "summary": "Health",
@@ -334,16 +427,36 @@
         ],
         "title": "Ask"
       },
-      "Chunk": {
+      "Attempt": {
         "properties": {
-          "tenant_id": {
+          "query": {
             "type": "string",
-            "title": "Tenant Id"
+            "title": "Query"
           },
-          "kb_id": {
-            "type": "string",
-            "title": "Kb Id"
+          "retrieved": {
+            "items": {
+              "$ref": "#/components/schemas/Candidate"
+            },
+            "type": "array",
+            "title": "Retrieved"
           },
+          "contexts": {
+            "items": {
+              "$ref": "#/components/schemas/Context"
+            },
+            "type": "array",
+            "title": "Contexts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "Attempt"
+      },
+      "Candidate": {
+        "properties": {
           "doc_id": {
             "type": "string",
             "title": "Doc Id"
@@ -352,12 +465,80 @@
             "type": "string",
             "title": "Chunk Id"
           },
+          "rank": {
+            "type": "integer",
+            "title": "Rank"
+          },
+          "bm25_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bm25 Rank"
+          },
+          "vector_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector Rank"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "doc_id",
+          "chunk_id",
+          "rank",
+          "bm25_rank",
+          "vector_rank"
+        ],
+        "title": "Candidate"
+      },
+      "Chunk": {
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Tenant Id"
+          },
+          "kb_id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Kb Id"
+          },
+          "doc_id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Doc Id"
+          },
+          "chunk_id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Chunk Id"
+          },
           "title": {
             "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
             "title": "Title"
           },
           "location": {
             "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
             "title": "Location"
           },
           "text": {
@@ -379,6 +560,222 @@
           "text"
         ],
         "title": "Chunk"
+      },
+      "Context": {
+        "properties": {
+          "doc_id": {
+            "type": "string",
+            "title": "Doc Id"
+          },
+          "chunk_id": {
+            "type": "string",
+            "title": "Chunk Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "doc_id",
+          "chunk_id",
+          "title",
+          "location",
+          "text"
+        ],
+        "title": "Context"
+      },
+      "EvaluationIn": {
+        "properties": {
+          "kb_id": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Kb Id"
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "top_k": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Top K",
+            "default": 5
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kb_id",
+          "question"
+        ],
+        "title": "EvaluationIn"
+      },
+      "EvaluationOut": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "trace": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Trace"
+          },
+          "retries": {
+            "type": "integer",
+            "title": "Retries"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "answered",
+              "refused",
+              "timeout",
+              "unavailable",
+              "budget"
+            ],
+            "title": "Status"
+          },
+          "cause": {
+            "type": "string",
+            "title": "Cause"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "search": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "token_usage": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Usage"
+          },
+          "extract_chars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extract Chars"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "kb_id": {
+            "type": "string",
+            "title": "Kb Id"
+          },
+          "top_k": {
+            "type": "integer",
+            "title": "Top K"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/Attempt"
+            },
+            "type": "array",
+            "title": "Attempts"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/Context"
+            },
+            "type": "array",
+            "title": "Citations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request_id",
+          "trace",
+          "retries",
+          "status",
+          "cause",
+          "latency_ms",
+          "search",
+          "generation",
+          "model",
+          "token_usage",
+          "extract_chars",
+          "question",
+          "kb_id",
+          "top_k",
+          "attempts",
+          "answer",
+          "citations"
+        ],
+        "title": "EvaluationOut"
       },
       "HTTPValidationError": {
         "properties": {
@@ -449,6 +846,122 @@
           "trace"
         ],
         "title": "Result"
+      },
+      "Trace": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "trace": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Trace"
+          },
+          "retries": {
+            "type": "integer",
+            "title": "Retries"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "answered",
+              "refused",
+              "timeout",
+              "unavailable",
+              "budget"
+            ],
+            "title": "Status"
+          },
+          "cause": {
+            "type": "string",
+            "title": "Cause"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "search": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "token_usage": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Usage"
+          },
+          "extract_chars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extract Chars"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request_id",
+          "trace",
+          "retries",
+          "status",
+          "cause",
+          "latency_ms",
+          "search",
+          "generation",
+          "model",
+          "token_usage",
+          "extract_chars"
+        ],
+        "title": "Trace"
       },
       "ValidationError": {
         "properties": {

@@ -2,7 +2,8 @@
 import uuid
 from fastapi import HTTPException
 from tortoise import Model, fields
-from .schemas import Ask, Identity, Result
+from tortoise.transactions import in_transaction
+from .schemas import Ask, Identity, Result, Trace
 from .identity import authorize
 
 class Session(Model):
@@ -19,6 +20,11 @@ class Turn(Model):
     request_id = fields.CharField(max_length=32, unique=True)
     question = fields.TextField()
     result = fields.JSONField()
+
+class RunLog(Model):
+    turn = fields.OneToOneField("models.Turn", related_name="run_log", primary_key=True)
+    summary = fields.JSONField()
+
 
 def owned(actor: Identity):
     return Session.filter(tenant=actor.tenant_id, owner=actor.user_id, kb_id__in=actor.kb_ids)
@@ -44,6 +50,8 @@ async def prepare(actor: Identity, ask: Ask):
                 request_id=uuid.uuid4().hex, question=ask.question, previous=previous,
                 rounds=0, used=0, reason="")
 
-async def save(question: str, result: Result):
-    await Turn.create(session_id=result.session_id, request_id=result.request_id,
-                      question=question, result=result.model_dump())
+async def save(question: str, result: Result, summary: Trace):
+    async with in_transaction():
+        turn = await Turn.create(session_id=result.session_id, request_id=result.request_id,
+                                 question=question, result=result.model_dump())
+        await RunLog.create(turn=turn, summary=summary.model_dump())

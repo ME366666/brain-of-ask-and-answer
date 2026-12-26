@@ -3,7 +3,7 @@ import json
 from backend.app.main import app
 from backend.app.config import ROOT
 from backend.app.schemas import SearchIn
-from backend.app.retrieval import local_search
+from backend.app.ai.mock_search import local_search
 from mock.task1 import app as upstream
 
 def write(name, data):

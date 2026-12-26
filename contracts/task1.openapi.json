@@ -75,26 +75,38 @@
         "properties": {
           "tenant_id": {
             "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
             "title": "Tenant Id"
           },
           "kb_id": {
             "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
             "title": "Kb Id"
           },
           "doc_id": {
             "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
             "title": "Doc Id"
           },
           "chunk_id": {
             "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
             "title": "Chunk Id"
           },
           "title": {
             "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
             "title": "Title"
           },
           "location": {
             "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
             "title": "Location"
           },
           "text": {

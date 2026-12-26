@@ -12,20 +12,28 @@ DB_URL = os.getenv("DB_URL", "sqlite://data/qa.sqlite3")
 MODE = os.getenv("SEARCH_MODE", "local")
 TASK1_URL = os.getenv("TASK1_URL", "http://127.0.0.1:8010")
 TOKEN = os.getenv("TASK1_TOKEN", "local-adapter")
-if MODE not in {"local", "http"}:
-    raise RuntimeError("SEARCH_MODE must be local or http")
+if MODE not in {"mock", "local", "http"}:
+    raise RuntimeError("SEARCH_MODE must be mock, local or http")
 if MODE == "http":
     url = urlsplit(TASK1_URL)
     if url.hostname not in {"127.0.0.1", "localhost", "::1"} and (
         url.scheme != "https" or TOKEN == "local-adapter" or not TOKEN
     ):
         raise RuntimeError("Remote adapter needs HTTPS and a separate token")
+LOCAL_CORPUS = ROOT / "data" / "chunks.json"
+EVALUATION_TOKEN = os.getenv("EVALUATION_TOKEN", "").strip()
+EVALUATION_KBS = tuple(filter(None, (kb.strip() for kb in os.getenv("EVALUATION_KBS", "fixture").split(","))))
+if EVALUATION_TOKEN and (len(EVALUATION_TOKEN) < 24 or not EVALUATION_TOKEN.isascii()
+                         or EVALUATION_TOKEN in {TOKEN, os.getenv("DEEPSEEK_API_KEY")}):
+    raise RuntimeError("Use a separate evaluation token of at least 24 ASCII characters")
 MAX_ROUNDS = 3
 
 GENERATION = os.getenv("GENERATION_MODE", "auto")
 if GENERATION not in {"auto", "extract", "deepseek"}:
     raise RuntimeError("Invalid GENERATION_MODE")
 API_KEY = "" if GENERATION == "extract" else (os.getenv("DEEPSEEK_API_KEY", "").strip() or local_key())
+if EVALUATION_TOKEN and EVALUATION_TOKEN == API_KEY:
+    raise RuntimeError("Evaluation and generation credentials must differ")
 if GENERATION == "auto":
     GENERATION = "deepseek" if API_KEY else "extract"
 MODEL = os.getenv("DEEPSEEK_MODEL", "deepseek-flash")

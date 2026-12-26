@@ -82,7 +82,7 @@ onMounted(async () => {
         <select v-model="kb" :disabled="busy" @change="reset" aria-label="选择知识库">
           <option v-for="b in bases" :key="b.id" :value="b.id">{{b.name}}</option>
         </select>
-        <span>{{health ? (health.search==='local' ? '本地样本' : '接口联调') : '连接中'}} · {{health?.generation==='deepseek' ? 'DeepSeek Flash' : '原文摘录'}}</span>
+        <span>{{health ? (health.search==='http' ? '接口联调' : health.search==='mock' ? '固定样本' : '本地检索') : '连接中'}} · {{health?.generation==='deepseek' ? 'DeepSeek Flash' : '原文摘录'}}</span>
       </header>
       <section ref="feed">
         <div class="welcome" v-if="!rows.length">

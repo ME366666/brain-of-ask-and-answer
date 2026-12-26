@@ -16,17 +16,17 @@ class Ask(DTO):
     session_id: str | None = Field(default=None, max_length=64)
 
 class Chunk(DTO):
-    tenant_id: str
-    kb_id: str
-    doc_id: str
-    chunk_id: str
-    title: str
-    location: str
+    tenant_id: str = Field(min_length=1, max_length=256)
+    kb_id: str = Field(min_length=1, max_length=256)
+    doc_id: str = Field(min_length=1, max_length=256)
+    chunk_id: str = Field(min_length=1, max_length=256)
+    title: str = Field(min_length=1, max_length=256)
+    location: str = Field(min_length=1, max_length=256)
     text: str = Field(min_length=1, max_length=5000)
 
 class Hit(Chunk):
     rank: int = Field(ge=1)
-    score: float
+    score: float = Field(allow_inf_nan=False)
 
 class SearchIn(DTO):
     request_id: str
@@ -41,10 +41,13 @@ class SearchOut(DTO):
     bm25: list[Hit]
     vector: list[Hit]
 
+Status = Literal["answered", "refused", "timeout", "unavailable", "budget"]
+
+
 class Result(DTO):
     request_id: str
     session_id: str
-    status: Literal["answered", "refused", "timeout", "unavailable", "budget"]
+    status: Status
     answer: str
     citations: list[Chunk]
     rounds: int
@@ -58,6 +61,8 @@ class QAState(TypedDict, total=False):
     question: str
     previous: str
     query: str
+    resolved: str
+    top_k: int
     rounds: int
     used: int
     hits: SearchOut
@@ -69,3 +74,55 @@ class QAState(TypedDict, total=False):
     verified: bool
     reason: str
     answer: str
+
+
+class Trace(DTO):
+    request_id: str
+    trace: list[str]
+    retries: int
+    status: Status
+    cause: str
+    latency_ms: int | None
+    search: str | None
+    generation: str | None
+    model: str | None
+    token_usage: int | None
+    extract_chars: int | None
+
+
+class EvaluationIn(DTO):
+    kb_id: str = Field(min_length=1, max_length=80)
+    question: str = Field(min_length=1, max_length=1000)
+    top_k: int = Field(default=5, ge=1, le=20)
+
+
+class Source(DTO):
+    doc_id: str
+    chunk_id: str
+
+
+class Candidate(Source):
+    rank: int
+    bm25_rank: int | None
+    vector_rank: int | None
+
+
+class Context(Source):
+    title: str
+    location: str
+    text: str
+
+
+class Attempt(DTO):
+    query: str
+    retrieved: list[Candidate] = Field(default_factory=list)
+    contexts: list[Context] = Field(default_factory=list)
+
+
+class EvaluationOut(Trace):
+    question: str
+    kb_id: str
+    top_k: int
+    attempts: list[Attempt]
+    answer: str
+    citations: list[Context]

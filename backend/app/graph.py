@@ -1,5 +1,7 @@
 """A 维护图和路由。节点仅返回更新部分，禁止向客户端转发原始 state。"""
 import logging
+import re
+from time import perf_counter
 import httpx
 from langgraph.graph import START, END, StateGraph
 from . import config, generation, retrieval, validation, deepseek
@@ -20,28 +22,35 @@ REASONS = {
 }
 
 def rewrite(state: QAState):
-    question = state["question"]
+    # 检索可以放宽措辞。精排、生成和复核始终看完整问题，防止重试丢掉限定条件。
+    resolved = state["question"]
     previous = state["previous"]
-    if (("他们" in question or "提前" in question) and "假" not in question
-            and ("年假" in previous or "年休假" in previous)):
-        question = ("试用期员工" if "试用期" in previous else "员工") + "申请年假，" + question
-    if state["rounds"] and "年休假" in question:
-        question = question.replace("年休假", "年假")
-    return {"query": question, "rounds": state["rounds"] + 1, "verified": False,
+    if previous and (resolved.startswith(("他们", "它", "那么", "那", "还要", "这个", "需要提前"))
+                     or ("提前" in resolved and "假" not in resolved and "假" in previous)):
+        resolved = previous[:960] + "。追问：" + resolved
+    query = resolved
+    if state["rounds"] == 1:
+        brief = re.sub(r"请问|需要|如何|怎么|多少|几天|哪些|什么|[？?。！!，,\s]", "", resolved)
+        brief = brief.replace("年休假", "年假").replace("薪资", "工资").replace("辞职", "离职")
+        query = brief if brief and brief != resolved else ("查询 " + resolved)
+    elif state["rounds"] >= 2:
+        query = "相关规定及办理条件 " + resolved.replace("年假", "年休假")
+    return {"query": query, "resolved": resolved, "rounds": state["rounds"] + 1, "verified": False,
             "reason": "", "failure": "", "claims": [], "draft": "", "evidence": []}
 
 async def search(state: QAState):
     req = SearchIn(request_id=state["request_id"], user_id=state["actor"].user_id,
-                   tenant_id=state["actor"].tenant_id, kb_id=state["kb_id"], query=state["query"])
+                   tenant_id=state["actor"].tenant_id, kb_id=state["kb_id"],
+                   query=state["query"], top_k=state.get("top_k", 5))
     try:
         return {"hits": await retrieval.retrieve(req)}
-    except httpx.TimeoutException:
+    except (httpx.TimeoutException, TimeoutError):
         return {"reason": "timeout"}
-    except (ValueError, httpx.HTTPError):
+    except (ValueError, OSError, httpx.HTTPError):
         return {"reason": "unavailable"}
 
 def rank(state: QAState):
-    return {"evidence": retrieval.rerank(state["query"], state["hits"])}
+    return {"evidence": retrieval.rerank(state["resolved"], state["hits"])}
 
 def model_error(error: deepseek.ModelFailure, budget: deepseek.TokenBudget):
     kind = str(error)
@@ -67,7 +76,7 @@ async def generate(state: QAState):
         return {"reason": "refused"}
     budget = deepseek.TokenBudget(state["used"])
     try:
-        claims = await deepseek.draft(state["query"], evidence, budget)
+        claims = await deepseek.draft(state["resolved"], evidence, budget)
     except deepseek.ModelFailure as error:
         return model_error(error, budget)
     return {"claims": [c.model_dump() for c in claims], "used": budget.used, "tried": signature}
@@ -83,7 +92,7 @@ async def verify(state: QAState):
         return {"verified": False, "answer": "", "claims": []}
     budget = deepseek.TokenBudget(state["used"])
     try:
-        passed = await deepseek.audit(state["query"], claims, state["evidence"], budget)
+        passed = await deepseek.audit(state["resolved"], claims, state["evidence"], budget)
     except deepseek.ModelFailure as error:
         return model_error(error, budget)
     if not passed:
@@ -122,18 +131,23 @@ def compile_graph():
 
 workflow = compile_graph()
 
-async def events(initial: QAState):
+async def events(initial: QAState, record=None):
+    started = perf_counter()
     trace = []
     state = dict(initial)
     async for updates in workflow.astream(initial, stream_mode="updates"):
         for node, delta in updates.items():
             trace.append(node)
             state.update(delta or {})
+            if record is not None:
+                record.observe(node, state)
             yield "progress", {"node": node, "round": state["rounds"],
                                "request_id": state["request_id"], "session_id": state["session_id"]}
     result = Result(request_id=state["request_id"], session_id=state["session_id"],
                     trace=trace, rounds=state["rounds"], status=state["reason"] or "answered",
                     answer=state["answer"], citations=state["evidence"])
+    if record is not None:
+        record.finish(result, state, round(1000 * (perf_counter() - started)))
     log.info("request=%s status=%s cause=%s mode=%s usage=%d rounds=%d trace=%s",
              result.request_id, result.status, state.get("failure") or result.status,
              config.GENERATION, state["used"], result.rounds, ",".join(trace))
