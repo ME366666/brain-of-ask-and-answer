@@ -61,6 +61,7 @@ async def login(body: Credentials, response: Response) -> Token:
         user = None
     if not user or not user.active:
         raise HTTPException(401, "账号或密码无效")
+    await accounts.refresh_access(user)
     response.headers["Cache-Control"] = "no-store"
     return Token(access_token=await accounts.issue(user), token_type="bearer",
                  expires_in=accounts.TTL, user=Details.model_validate(user, from_attributes=True))

@@ -25,6 +25,21 @@ class Account(Model):
     kb_ids = fields.JSONField(default=list)
 
 
+class Membership(Model):
+    account = fields.ForeignKeyField("models.Account", related_name="memberships")
+    tenant = fields.CharField(max_length=80)
+    kb_id = fields.CharField(max_length=80)
+    permission = fields.CharField(max_length=8)
+
+    class Meta:
+        unique_together = (("account", "tenant", "kb_id"),)
+
+
+async def refresh_access(user):
+    user.kb_ids = await Membership.filter(account_id=user.id, tenant=user.tenant).order_by(
+        "kb_id").values_list("kb_id", flat=True)
+
+
 class LoginSession(Model):
     id = fields.CharField(max_length=32, primary_key=True)
     account = fields.ForeignKeyField("models.Account", related_name="logins")
@@ -54,4 +69,5 @@ async def resolve(auth):
                                       ).select_related("account").first()
     if not login:
         raise denied
+    await refresh_access(login.account)
     return login
