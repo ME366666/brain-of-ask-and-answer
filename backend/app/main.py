@@ -21,7 +21,7 @@ from .schemas import Ask, Identity, Result
 
 @asynccontextmanager
 async def lifespan(app):
-    await Tortoise.init(db_url=config.DB_URL, modules={"models": ["backend.app.storage", "backend.app.accounts"]})
+    await Tortoise.init(**config.orm_options(["backend.app.storage", "backend.app.accounts"]))
     await Tortoise.generate_schemas(safe=True)
     try:
         yield
