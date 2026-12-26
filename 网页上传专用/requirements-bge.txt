@@ -1,0 +1,11 @@
+-r requirements.txt
+filelock==4.7.0
+flatbuffers==26.12.11
+fsspec==2026.9.0
+hf-xet==1.8.2
+huggingface-hub==2.8.0
+jieba==0.42.1
+onnxruntime==1.32.0
+protobuf==7.37.1
+tokenizers==1.0.1
+tqdm==4.70.2
