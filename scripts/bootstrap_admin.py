@@ -7,7 +7,7 @@ from backend.app.accounts import Account
 
 
 async def promote(user_id):
-    await Tortoise.init(db_url=config.DB_URL, modules={"models": ["backend.app.accounts"]})
+    await Tortoise.init(**config.orm_options(["backend.app.accounts"]))
     try:
         if not await Account.filter(id=user_id, active=True, tenant="demo").update(role="admin"):
             raise SystemExit("Active demo account not found")

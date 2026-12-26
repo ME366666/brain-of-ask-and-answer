@@ -42,3 +42,15 @@ ROUND_LIMIT = int(os.getenv("QA_MAX_OUTPUT_TOKENS", "512"))
 TOTAL_LIMIT = int(os.getenv("QA_TOTAL_TOKENS", "8192"))
 if not (0 < MODEL_TIMEOUT <= 120 and 0 < ROUND_LIMIT <= 4096 and TOTAL_LIMIT > 0):
     raise RuntimeError("Invalid generation limits")
+
+
+def orm_options(models):
+    """Pass the pinned MySQL server key as bytes to asyncmy."""
+    modules = {"models": models}
+    key = os.getenv("MYSQL_SERVER_PUBLIC_KEY_FILE")
+    if not key or not DB_URL.startswith("mysql://"):
+        return {"db_url": DB_URL, "modules": modules}
+    from tortoise.backends.base.config_generator import generate_config
+    settings = generate_config(DB_URL, modules)
+    settings["connections"]["default"]["credentials"]["server_public_key"] = Path(key).read_bytes()
+    return {"config": settings}
