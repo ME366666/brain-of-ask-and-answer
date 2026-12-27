@@ -1,9 +1,10 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { get, put, remove } from '../api.js'
-import { token, profile, save } from '../auth.js'
+import { token, profile, DEMO } from '../auth.js'
 
-const me = ref(profile.value)
+const me = ref(null)
+const demo = token.value === DEMO.username
 const bases = ref([]), kb = ref('hr'), target = ref(''), permission = ref('read')
 const notice = ref(''), error = ref(''), busy = ref(false)
 
@@ -19,10 +20,13 @@ const pending = [
 async function load() {
   try {
     // 每次进页面重新取一次，撤权或换角色后立刻能看到当前授权库。
-    const fresh = await get('auth/me')
+    const current = token.value
+    const fresh = demo ? DEMO : await get('auth/me')
+    const allowed = await get('knowledge-bases')
+    if (current !== token.value) return
     me.value = fresh
-    save(token.value, fresh)
-    bases.value = await get('knowledge-bases')
+    profile.value = fresh
+    bases.value = allowed
     if (bases.value.length && !bases.value.some(b => b.id === kb.value)) kb.value = bases.value[0].id
     error.value = ''
   } catch (e) {
@@ -39,15 +43,15 @@ async function change(kind) {
   error.value = ''
   const id = target.value.trim(), kbId = kb.value.trim()
   if (!kbId) { error.value = '请填写知识库编号，如 hr 或 fixture'; return }
-  if (!id) { error.value = '请填写目标账号的 id，可在对方的管理页复制'; return }
+  if (!/^[a-f0-9]{32}$/.test(id)) { error.value = '请填写目标账号的 32 位小写十六进制 id'; return }
   const name = (bases.value.find(b => b.id === kbId) || {}).name || kbId
   busy.value = true
   try {
     if (kind === 'grant') {
-      await put('knowledge-bases/' + kbId + '/members/' + id, { permission: permission.value })
+      await put('knowledge-bases/' + encodeURIComponent(kbId) + '/members/' + id, { permission: permission.value })
       notice.value = '已授予 ' + id + ' 对「' + name + '」的 ' + permission.value + ' 权限'
     } else {
-      await remove('knowledge-bases/' + kbId + '/members/' + id)
+      await remove('knowledge-bases/' + encodeURIComponent(kbId) + '/members/' + id)
       notice.value = '已撤销 ' + id + ' 在「' + name + '」上的权限'
     }
     await load()
@@ -88,7 +92,7 @@ onMounted(load)
       </dl>
     </section>
 
-    <section class="panel">
+    <section v-if="me && !demo" class="panel">
       <h2>成员授权</h2>
       <p class="tip">管理员或被授予 manage 的成员可操作。授权范围限同一租户的内置库；新建库、改库名仍未实现。</p>
       <div class="row">
@@ -114,10 +118,10 @@ onMounted(load)
         <button type="button" class="ghost" :disabled="busy" @click="revoke">撤销该库权限</button>
       </div>
       <p class="ok" v-if="notice">{{ notice }}</p>
-      <div role="alert" v-if="error">{{ error }}</div>
       <p class="tip">撤权后对方下一次请求即失效，已开始的流不会被主动断开；旧引用再次请求返回 404。</p>
     </section>
 
+    <p role="alert" v-if="error">{{ error }}</p>
     <section class="panel muted">
       <h2>待后端实现的接口</h2>
       <p class="tip">草案已定字段，但运行版契约里没有这些端点，页面不做假按钮，等 C 实现后再接。</p>

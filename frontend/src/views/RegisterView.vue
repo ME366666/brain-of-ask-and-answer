@@ -46,7 +46,7 @@ async function submit() {
       <div role="alert" v-if="error">{{ error }}</div>
       <p class="ok" v-if="notice">{{ notice }}</p>
       <button type="submit" :disabled="busy">{{ busy ? '提交中' : '注册并进入' }}</button>
-      <p class="other">已有账号？<button type="button" class="link" @click="emit('login')">去登录</button></p>
+      <p class="other">已有账号？<button type="button" class="link" :disabled="busy" @click="emit('login')">去登录</button></p>
     </form>
   </div>
 </template>

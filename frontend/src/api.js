@@ -1,6 +1,14 @@
 // D 与 C 共同维护。本地身份由服务端映射，不能在请求体自报租户或用户。
 // 凭证取浏览器里的令牌；401 一律清空本地状态，由页面切回登录。
+import { watch } from 'vue'
 import { token, clear } from './auth.js'
+
+// 换号或退出时终止旧会话的请求，包括仍在读取的 SSE。
+let requests = new AbortController()
+watch(token, () => {
+  requests.abort()
+  requests = new AbortController()
+}, { flush: 'sync' })
 
 function headers(extra = {}, json = false) {
   return {
@@ -12,10 +20,12 @@ function headers(extra = {}, json = false) {
 
 async function send(path, options = {}) {
   const json = Boolean(options.body) && !(options.body instanceof FormData)
-  const r = await fetch('/api/' + path, { ...options, headers: headers(options.headers, json) })
+  const signal = requests.signal
+  const r = await fetch('/api/' + path, { ...options, signal, headers: headers(options.headers, json) })
+  signal.throwIfAborted()
   if (r.status === 401) {
     // 登录和注册失败的 401 由页面提示，不能当成"会话过期"清掉别人的登录状态。
-    if (!path.startsWith('auth/')) clear()
+    if (path !== 'auth/login' && path !== 'auth/register') clear()
     const expired = new Error('登录已过期，请重新登录')
     expired.status = 401
     throw expired
