@@ -1,10 +1,10 @@
 """A 维护图和路由。节点仅返回更新部分，禁止向客户端转发原始 state。"""
 import logging
-import re
 from time import perf_counter
 import httpx
 from langgraph.graph import START, END, StateGraph
 from . import config, generation, retrieval, validation, deepseek
+from .ai.queries import resolve, variants
 from .schemas import QAState, SearchIn, Result
 
 log = logging.getLogger("uvicorn.error")
@@ -23,18 +23,8 @@ REASONS = {
 
 def rewrite(state: QAState):
     # 检索可以放宽措辞。精排、生成和复核始终看完整问题，防止重试丢掉限定条件。
-    resolved = state["question"]
-    previous = state["previous"]
-    if previous and (resolved.startswith(("他们", "它", "那么", "那", "还要", "这个", "需要提前"))
-                     or ("提前" in resolved and "假" not in resolved and "假" in previous)):
-        resolved = previous[:960] + "。追问：" + resolved
-    query = resolved
-    if state["rounds"] == 1:
-        brief = re.sub(r"请问|需要|如何|怎么|多少|几天|哪些|什么|[？?。！!，,\s]", "", resolved)
-        brief = brief.replace("年休假", "年假").replace("薪资", "工资").replace("辞职", "离职")
-        query = brief if brief and brief != resolved else ("查询 " + resolved)
-    elif state["rounds"] >= 2:
-        query = "相关规定及办理条件 " + resolved.replace("年假", "年休假")
+    resolved = resolve(state["question"], state["previous"])
+    query = variants(resolved)[state["rounds"]]
     return {"query": query, "resolved": resolved, "rounds": state["rounds"] + 1, "verified": False,
             "reason": "", "failure": "", "claims": [], "draft": "", "evidence": []}
 
@@ -50,7 +40,13 @@ async def search(state: QAState):
         return {"reason": "unavailable"}
 
 def rank(state: QAState):
-    return {"evidence": retrieval.rerank(state["resolved"], state["hits"])}
+    try:
+        return {"evidence": retrieval.rerank(state["resolved"], state["hits"])}
+    except Exception as exc:
+        if config.RETRIEVAL_ENGINE != "bge":
+            raise
+        log.error("rerank failed: %s", type(exc).__name__)
+        return {"evidence": [], "reason": "unavailable"}
 
 def model_error(error: deepseek.ModelFailure, budget: deepseek.TokenBudget):
     kind = str(error)
@@ -122,7 +118,8 @@ def compile_graph():
     graph.add_edge("rewrite", "retrieve")
     graph.add_conditional_edges("retrieve", lambda s: "fallback" if s["reason"] else "rerank",
                                ["fallback", "rerank"])
-    graph.add_edge("rerank", "generate")
+    graph.add_conditional_edges("rerank", lambda s: "fallback" if s["reason"] else "generate",
+                                ["fallback", "generate"])
     graph.add_conditional_edges("generate", lambda s: "fallback" if s["reason"] else "verify",
                                ["fallback", "verify"])
     graph.add_conditional_edges("verify", route, [END, "rewrite", "fallback"])

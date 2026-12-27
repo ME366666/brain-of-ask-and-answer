@@ -1,4 +1,5 @@
 .venv/
+.venv-mac/
 .env
 .env.*
 !.env.example

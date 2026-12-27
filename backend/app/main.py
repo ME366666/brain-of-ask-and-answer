@@ -11,6 +11,7 @@ from tortoise import Tortoise
 
 from . import config, storage
 from .graph import events
+from .ai import semantic_gate
 from .api.diagnostics import router
 from .api.auth import router as auth_router
 from .api.members import router as members_router
@@ -44,7 +45,15 @@ async def validation_error(request, exc):
 
 @app.get("/api/health")
 async def health():
+    review = config.MODE == "local" and config.RETRIEVAL_ENGINE == "bge" and semantic_gate.enabled()
     return {"ok": True, "search": config.MODE, "auth": "demo" if accounts.ALLOW_DEMO else "jwt",
+            "entity_review": "ner_nli" if review else "rules",
+            "evidence_calibration": review and config.EVIDENCE_CALIBRATION,
+            "answerability_review": review and config.ANSWERABILITY_REVIEW,
+            "evidence_sufficiency": review and config.EVIDENCE_SUFFICIENCY,
+            "hyde": config.HYDE_MODE if config.MODE == "local" and config.RETRIEVAL_ENGINE == "bge" else "off",
+            "retrieval_engine": config.RETRIEVAL_ENGINE if config.MODE == "local" else config.MODE,
+            "vector_store": config.VECTOR_STORE if config.MODE == "local" and config.RETRIEVAL_ENGINE == "bge" else None,
             "store": config.DB_URL.split(":")[0], "generation": config.GENERATION,
             "model": config.MODEL if config.GENERATION == "deepseek" else None}
 

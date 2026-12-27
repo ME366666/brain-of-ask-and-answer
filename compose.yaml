@@ -24,6 +24,7 @@ services:
     volumes:
       - embeddings:/var/lib/postgresql/data
       - ./infra/01_vector.sql:/docker-entrypoint-initdb.d/01_vector.sql:ro
+      - ./infra/02_bge.sql:/docker-entrypoint-initdb.d/02_bge.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U qa -d qa"]
       interval: 5s

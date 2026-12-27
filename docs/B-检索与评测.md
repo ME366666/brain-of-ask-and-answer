@@ -2,7 +2,7 @@
 
 ## 本机演示
 
-本机已经装好 Python 3.11、BGE 双模型和 Qwen2.5 生成模型。新增的生成式检索和评测见 [HyDE 与独立验证](B-HyDE与独立验证.md)。双击根目录的 start-bge.cmd，看到 Uvicorn 启动提示后打开 [问答页](http://127.0.0.1:8000/)。该入口强制本地 BGE、SQLite 和原文摘录，按 Ctrl+C 停止。[健康检查](http://127.0.0.1:8000/api/health) 的 retrieval_engine 应为 bge，vector_store 应为 sqlite。普通 start.cmd 保持团队默认配置。
+先安装 Python 3.11 和 BGE 双模型。Qwen2.5 仅用于可选的生成式检索。新增的生成式检索和评测见 [HyDE 与独立验证](B-HyDE与独立验证.md)。双击根目录的 start-bge.cmd，看到 Uvicorn 启动提示后打开 [问答页](http://127.0.0.1:8000/)。该入口强制本地 BGE、SQLite 和原文摘录，按 Ctrl+C 停止。[健康检查](http://127.0.0.1:8000/api/health) 的 retrieval_engine 应为 bge，vector_store 应为 sqlite。普通 start.cmd 保持团队默认配置。
 
 1. 选择人事制度，问“结婚能休息多少日”，核对婚假条款。
 2. 再问“结婚能带薪休息多少日”。该样本没有说明带薪政策，预期拒答。
@@ -14,7 +14,7 @@
 从项目根目录执行。首次安装和下载需要联网。公开模型存放在忽略目录 data/models，合计约 321 MB。模型采用 Xenova 转换的 bge-small-zh-v1.5 和 bge-reranker-base，固定版本见 backend/app/ai/neural.py。下载脚本核对文件长度和仓库摘要。问答阶段没有自动下载操作。
 
 ```powershell
-py -3.11 start.py --setup
+python start.py --setup
 .\.venv\Scripts\python.exe -m pip install -r requirements-bge.txt
 .\.venv\Scripts\python.exe -m scripts.download_bge
 .\start-bge.cmd
