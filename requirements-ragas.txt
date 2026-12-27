@@ -1,0 +1,8 @@
+# Use a separate Python 3.11 environment. The app uses another LangChain version.
+ragas==0.3.9
+langchain==0.3.27
+langchain-community==0.3.31
+langchain-openai==0.3.35
+numpy==2.3.5
+rapidfuzz==3.14.7
+scikit-learn==1.9.1

@@ -1,5 +1,6 @@
 .venv/
 .venv-mac/
+.venv-ragas/
 .env
 .env.*
 !.env.example
