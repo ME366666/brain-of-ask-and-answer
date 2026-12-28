@@ -1,4 +1,5 @@
 <script setup>
+import KnowledgeBaseManager from '../components/KnowledgeBaseManager.vue'
 import { ref, onMounted } from 'vue'
 import { get, put, remove, patch } from '../api.js'
 import { token, profile, DEMO } from '../auth.js'
@@ -10,8 +11,6 @@ const notice = ref(''), error = ref(''), busy = ref(false)
 
 // 草案里仍未实现的端点。页面只做占位，避免联调时误以为有接口。
 const pending = [
-  { api: 'POST /api/knowledge-bases', use: '新建知识库，创建者获得管理权限' },
-  { api: 'PATCH·DELETE /api/knowledge-bases/{kb_id}', use: '改名、改说明、下架知识库' },
   { api: 'POST /api/knowledge-bases/{kb_id}/documents', use: '上传文档并轮询解析状态' },
   { api: 'PUT /api/requests/{request_id}/feedback', use: '对已完成的回答点赞或点踩' },
 ]
@@ -145,9 +144,11 @@ onMounted(load)
     </section>
     <p v-if="roleNotice" class="ok" role="status">{{ roleNotice }}</p>
 
+    <KnowledgeBaseManager v-if="!demo && me?.role === 'admin'" @changed="load" @select="kb = $event" />
+
     <section v-if="me && !demo" class="panel">
       <h2>成员授权</h2>
-      <p class="tip">管理员或被授予 manage 的成员可操作。授权范围限同一租户的内置库；新建库、改库名仍未实现。</p>
+      <p class="tip">管理员或被授予 manage 的成员可操作。授权范围限同一租户的内置库和自建库。</p>
       <div class="row">
         <label>知识库编号
           <input v-model="kb" list="kb-ids" :disabled="busy" placeholder="如 hr 或 fixture" maxlength="80" />

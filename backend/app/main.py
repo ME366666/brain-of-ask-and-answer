@@ -18,12 +18,13 @@ from .api.members import router as members_router
 from .api.users import router as users_router
 from . import accounts
 from .services.observability import Run
-from .identity import current, LABELS
+from .identity import current
+from .api.knowledge_bases import router as catalog_router
 from .schemas import Ask, Identity, Result
 
 @asynccontextmanager
 async def lifespan(app):
-    await Tortoise.init(**config.orm_options(["backend.app.storage", "backend.app.accounts"]))
+    await Tortoise.init(**config.orm_options(["backend.app.storage", "backend.app.accounts", "backend.app.models.knowledge_base"]))
     await Tortoise.generate_schemas(safe=True)
     try:
         yield
@@ -35,6 +36,7 @@ app.include_router(router)
 app.include_router(auth_router)
 app.include_router(members_router)
 app.include_router(users_router)
+app.include_router(catalog_router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -58,10 +60,6 @@ async def health():
             "vector_store": config.VECTOR_STORE if config.MODE == "local" and config.RETRIEVAL_ENGINE == "bge" else None,
             "store": config.DB_URL.split(":")[0], "generation": config.GENERATION,
             "model": config.MODEL if config.GENERATION == "deepseek" else None}
-
-@app.get("/api/knowledge-bases")
-async def bases(actor: Identity = Depends(current)):
-    return [{"id": i, "name": LABELS[i]} for i in actor.kb_ids]
 
 @app.get("/api/sessions")
 async def sessions(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),

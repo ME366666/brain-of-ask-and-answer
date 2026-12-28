@@ -31,6 +31,12 @@ def probe():
         uid = created.json()["id"]
         client.portal.call(promote, uid)
         login(client)
+        catalog = "/api/knowledge-bases"
+        created_base = client.post(catalog, json={"name": "Probe"})
+        created_base.raise_for_status()
+        key = created_base.json()["id"]
+        path = catalog + "/" + key
+        client.patch(path, json={"name": "Renamed"}).raise_for_status()
         member = "/api/knowledge-bases/hr/members/" + uid
         client.put(member, json={"permission": "read"}).raise_for_status()
         reply = client.post("/api/chat", json={"kb_id": "hr", "question": "年假怎么请"})
@@ -43,7 +49,10 @@ def probe():
     # Close and reopen the ASGI lifespan and database connection pool.
     with TestClient(app) as client:
         login(client)
-        assert client.get("/api/auth/me").json()["kb_ids"] == ["hr"]
+        assert set(client.get("/api/auth/me").json()["kb_ids"]) == {"hr", key}
+        assert client.get(catalog + "/managed").json() == [
+            {"id": key, "name": "Renamed", "description": ""}]
+        client.delete(path).raise_for_status()
         assert client.get(history).json()[0]["result"] == result
         assert client.get(citation).json() == result["citations"][0]
         client.delete(member).raise_for_status()
