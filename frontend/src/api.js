@@ -68,7 +68,7 @@ export async function ask(body, onEvent) {
     const { done, value } = await reader.read()
     if (done) break
     pending += decoder.decode(value, { stream: true })
-    const packets = pending.split('\n\n')
+    const packets = pending.replace(/\r\n/g, '\n').split('\n\n')
     pending = packets.pop()
     for (const packet of packets) {
       const [name, payload] = packet.split('\n')
