@@ -1,6 +1,6 @@
 """跨模块契约。修改字段时运行 python -m scripts.contracts。"""
 from typing import Literal, TypedDict
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import model_validator, BaseModel, ConfigDict, Field
 
 class DTO(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -126,3 +126,23 @@ class EvaluationOut(Trace):
     attempts: list[Attempt]
     answer: str
     citations: list[Context]
+
+
+class BaseCreate(DTO):
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=1000)
+
+
+class BaseInfo(BaseCreate):
+    id: str
+
+
+class BaseEdit(DTO):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def check_changes(self):
+        if not self.model_fields_set or any(getattr(self, key) is None for key in self.model_fields_set):
+            raise ValueError("请提供名称或说明，字段不能为 null")
+        return self

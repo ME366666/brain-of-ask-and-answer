@@ -1,4 +1,4 @@
-"""Memberships for the built-in knowledge bases."""
+"""Memberships for tenant knowledge bases."""
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -7,9 +7,10 @@ from tortoise.transactions import in_transaction
 from ..accounts import Account, Membership, resolve
 from ..identity import security
 from ..schemas import DTO
+from ..services.knowledge_bases import BUILTINS, active, ensure_grantable
 
 router = APIRouter(prefix="/api/knowledge-bases", tags=["知识库授权"])
-BASES = {"demo": {"hr", "fixture"}, "other": {"sandbox"}}
+
 
 
 class Grant(DTO):
@@ -18,7 +19,7 @@ class Grant(DTO):
 
 async def manager(kb_id: str, auth=Depends(security)):
     actor = (await resolve(auth)).account
-    if kb_id not in BASES.get(actor.tenant, set()):
+    if kb_id not in BUILTINS.get(actor.tenant, set()) and not await active(actor.tenant).filter(id=kb_id).exists():
         raise HTTPException(404, "知识库不存在")
     if actor.role != "admin" and not await Membership.filter(
         account_id=actor.id, tenant=actor.tenant, kb_id=kb_id, permission="manage"
@@ -37,6 +38,7 @@ async def target(actor, user_id):
 @router.put("/{kb_id}/members/{user_id}")
 async def grant(kb_id: str, user_id: str, body: Grant, actor=Depends(manager)):
     async with in_transaction():
+        await ensure_grantable(actor.tenant, kb_id)
         user = await target(actor, user_id)
         await Membership.update_or_create(account_id=user.id, tenant=actor.tenant, kb_id=kb_id,
                                           defaults={"permission": body.permission})
