@@ -54,3 +54,24 @@ def orm_options(models):
     settings = generate_config(DB_URL, modules)
     settings["connections"]["default"]["credentials"]["server_public_key"] = Path(key).read_bytes()
     return {"config": settings}
+
+
+RETRIEVAL_ENGINE = os.getenv("RETRIEVAL_ENGINE", "baseline")
+VECTOR_STORE = os.getenv("VECTOR_STORE", "sqlite")
+VECTOR_DSN = os.getenv("VECTOR_DSN", "")
+if RETRIEVAL_ENGINE not in {"baseline", "bge"} or VECTOR_STORE not in {"sqlite", "pgvector"}:
+    raise RuntimeError("Invalid retrieval configuration")
+if VECTOR_STORE == "pgvector" and not VECTOR_DSN:
+    raise RuntimeError("Set VECTOR_DSN before enabling pgvector")
+
+HYDE_MODE = os.getenv("HYDE_MODE", "off")
+if HYDE_MODE not in {"off", "qwen"}:
+    raise RuntimeError("HYDE_MODE must be off or qwen")
+
+ENTITY_REVIEW = os.getenv("ENTITY_REVIEW", "auto")
+EVIDENCE_CALIBRATION = os.getenv("EVIDENCE_CALIBRATION", "off") == "on"
+ANSWERABILITY_REVIEW = os.getenv("ANSWERABILITY_REVIEW", "off") == "on"
+EVIDENCE_SUFFICIENCY = ANSWERABILITY_REVIEW or os.getenv("EVIDENCE_SUFFICIENCY", "off") == "on"
+EVIDENCE_CALIBRATION = EVIDENCE_CALIBRATION or EVIDENCE_SUFFICIENCY
+if ENTITY_REVIEW not in {"auto", "rules", "neural"}:
+    raise RuntimeError("ENTITY_REVIEW must be auto, rules or neural")

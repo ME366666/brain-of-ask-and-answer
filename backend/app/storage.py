@@ -5,6 +5,7 @@ from tortoise import Model, fields
 from tortoise.transactions import in_transaction
 from .schemas import Ask, Identity, Result, Trace
 from .identity import authorize
+from .ai.queries import history_context
 
 class Session(Model):
     id = fields.CharField(max_length=32, primary_key=True)
@@ -44,8 +45,8 @@ async def prepare(actor: Identity, ask: Ask):
     else:
         session = await Session.create(id=uuid.uuid4().hex, tenant=actor.tenant_id,
                                        owner=actor.user_id, kb_id=ask.kb_id, title=ask.question[:40])
-    last = await Turn.filter(session_id=session.id).order_by("-id").first()
-    previous = last.question if last and last.result["status"] == "answered" else ""
+    recent = await Turn.filter(session_id=session.id).order_by("-id").limit(4).only("question", "result")
+    previous = history_context(recent)
     return dict(actor=actor, session_id=session.id, kb_id=session.kb_id,
                 request_id=uuid.uuid4().hex, question=ask.question, previous=previous,
                 rounds=0, used=0, reason="")

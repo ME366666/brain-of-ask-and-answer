@@ -1,5 +1,6 @@
 """三种来源共用同一份检索契约和范围检查。"""
 import asyncio
+import logging
 from collections import defaultdict
 
 import httpx
@@ -11,7 +12,15 @@ from .schemas import Chunk, SearchIn, SearchOut
 
 
 def local_search(req: SearchIn) -> SearchOut:
-    return local.search(req, local.corpus())
+    try:
+        return local.search(req, local.corpus())
+    except (TimeoutError, OSError, ValueError):
+        raise
+    except Exception as exc:
+        if config.RETRIEVAL_ENGINE != "bge":
+            raise
+        logging.getLogger("uvicorn.error").error("retrieval failed: %s", type(exc).__name__)
+        raise ValueError("Local semantic search unavailable") from exc
 
 
 async def remote_search(req: SearchIn) -> SearchOut:
@@ -28,7 +37,7 @@ def validate_hits(req: SearchIn, data: SearchOut) -> SearchOut:
         raise ValueError("request mismatch")
     known = {}
     for channel in (data.bm25, data.vector):
-        if len(channel) > req.top_k or len({h.rank for h in channel}) != len(channel):
+        if len(channel) > req.top_k or {h.rank for h in channel} != set(range(1, len(channel) + 1)):
             raise ValueError("invalid ranking")
         seen = set()
         for h in channel:
@@ -71,4 +80,4 @@ def rerank(query: str, hits: SearchOut) -> list[Chunk]:
     if config.MODE == "mock":
         topic = mock_search.intent(query)
         return [c for c in candidates if topic and mock_search.INDEX.get(c.chunk_id) == topic][:2]
-    return local.rerank(query, candidates)
+    return local.rerank(query, candidates, hits=hits)
