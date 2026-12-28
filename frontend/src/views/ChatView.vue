@@ -64,7 +64,12 @@ async function submit(q) {
     await refresh()
   } catch(e) {
     turn.progress=''
-    if (!turn.result.status) turn.result.answer='本轮未完成，请重试。'
+    if (!turn.result.status) {
+      turn.result = {status:'interrupted', answer:'本轮已中断，请重试。', citations:[]}
+      if (sid.value && !e.status && e.name !== 'AbortError') {
+        try { await refresh() } catch (refreshError) { await handleError(refreshError) }
+      }
+    }
     await handleError(e)
   } finally { busy.value=false }
 }

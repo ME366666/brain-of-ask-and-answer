@@ -1,0 +1,31 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+
+globalThis.window = new EventTarget()
+globalThis.localStorage = { getItem: () => null }
+const { ask } = await import('../src/api.js')
+
+function reply(text) {
+  globalThis.fetch = async () => new Response(new ReadableStream({
+    start(controller) {
+      for (const byte of new TextEncoder().encode(text)) controller.enqueue(Uint8Array.of(byte))
+      controller.close()
+    }
+  }))
+}
+
+for (const newline of ['\n', '\r\n']) {
+  test('split UTF-8, progress and a single terminal event ' + JSON.stringify(newline), async () => {
+    const done = 'event: done\ndata: {"answer":"好"}\n\n'
+    reply(('event: progress\ndata: {"node":"verify"}\n\nevent: delta\ndata: {"text":"好"}\n\n'
+      + done + done).replaceAll('\n', newline))
+    const events = []
+    await ask({}, (kind, data) => events.push([kind, data]))
+    assert.deepEqual(events, [['progress',{node:'verify'}], ['delta',{text:'好'}], ['done',{answer:'好'}]])
+  })
+}
+
+test('truncated stream is not a completed answer', async () => {
+  reply('event: delta\ndata: {"text":"残"}\n\n')
+  await assert.rejects(ask({}, () => {}), /连接中断/)
+})
