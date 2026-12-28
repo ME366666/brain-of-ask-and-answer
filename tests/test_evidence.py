@@ -77,3 +77,15 @@ def test_scope_and_date(question, wrong, right):
 
 def test_generic_word_is_not_a_name():
     assert not rejection("学校的 WiFi 用什么账号登录？", chunk("校内无线网络使用统一身份认证账号连接。"))
+
+
+@pytest.mark.parametrize("question,right,wrong", [
+    ("孩子未满两岁夫妻可以休几日", "子女未满2周岁可享育儿假七日。", "子女未满3岁可享育儿假七日。"),
+    ("领证后可以休几天", "领证可享婚假五天。", "领证时提交婚假申请。"),
+    ("孩子未满两岁夫妻可以休几日", "孩子未满两岁可享育儿假七日。", "夫妻可享婚假三天。"),
+    ("实习工资下限是什么", "实习工资不得低于最低标准。", "实习工资按月发放。"),
+    ("实习工资最低保障是什么", "实习工资不低于当地最低工资。", "试用期工资不低于当地最低工资。"),
+])
+def test_leave_duration_and_salary_floor(question, right, wrong):
+    assert local.rerank(question, [chunk(right)])
+    assert not local.rerank(question, [chunk(wrong)])

@@ -140,6 +140,11 @@ def rejection(question: str, doc: Chunk, *, check_subject=True) -> str:
                                         for start, end in re.findall(r"(\d{4})年?[至到–—-](\d{4})年", text)):
             return "year_mismatch"
     anchor = "" if station else subject_of(q)
+    # 工资下限是所问属性，适用岗位或人群仍须与证据匹配。
+    if re.search(r"(?:工资|薪资|薪酬)的?(?:最低保障|下限|最低标准)", q):
+        if not re.search(r"最低(?:工资|薪资|标准|保障)|不(?:得)?低于|下限", body):
+            return "wage_floor_missing"
+        anchor = re.sub(r"(工资|薪资|薪酬)(?:最低保障|下限|最低标准)$", r"\1", anchor)
     if check_subject and anchor and not subject_present(anchor, text):
         return "entity_missing"
     # 人名、作品与机构之外的事实问句，也不能只凭“是谁”“什么时候”等问法命中。
