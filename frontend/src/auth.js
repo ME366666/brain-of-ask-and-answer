@@ -20,6 +20,7 @@ export function save(access, user) {
 }
 
 export function clear() {
+  sessionStorage.removeItem('qa.current')
   token.value = ''
   profile.value = null
   localStorage.removeItem(TOKEN)

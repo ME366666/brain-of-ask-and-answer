@@ -1,0 +1,32 @@
+"""Serve the compiled UI test via stdin using an isolated in-memory database."""
+import os
+import sys
+import json
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+os.environ.update(DB_URL="sqlite://:memory:", QA_ALLOW_DEMO="1", SEARCH_MODE="local",
+                  GENERATION_MODE="extract", RETRIEVAL_ENGINE="baseline")
+from fastapi.testclient import TestClient
+from backend.app.main import app
+from backend.app import config
+import tempfile
+
+with tempfile.TemporaryDirectory() as temp, TestClient(app) as client:
+    config.LOCAL_CORPUS = Path(temp)/"chunks.json"
+    from backend.app.accounts import Membership
+
+    async def grant(uid):
+        await Membership.create(account_id=uid, tenant="demo", kb_id="hr", permission="manage")
+
+    async def revoke(uid):
+        await Membership.filter(account_id=uid).delete()
+
+    for line in sys.stdin:
+        req = json.loads(line)
+        if req["url"] in ("fixture-grant", "fixture-revoke"):
+            client.portal.call(grant if req["url"] == "fixture-grant" else revoke, req["uid"])
+            print(json.dumps(dict(id=req["id"], status=204, body="")), flush=True)
+            continue
+        res = client.request(req.get("method", "GET"), req["url"], headers=req["headers"], content=req.get("body"))
+        print(json.dumps(dict(id=req["id"], status=res.status_code, body=res.text)), flush=True)

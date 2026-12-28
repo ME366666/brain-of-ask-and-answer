@@ -5,9 +5,10 @@ import { ref, onMounted } from 'vue'
 import { get, put, remove, patch } from '../api.js'
 import { token, profile, DEMO } from '../auth.js'
 
+const props = defineProps({initialKb:String})
 const me = ref(null)
 const demo = token.value === DEMO.username
-const bases = ref([]), kb = ref('hr'), target = ref(''), permission = ref('read')
+const bases = ref([]), kb = ref(props.initialKb || 'hr'), target = ref(''), permission = ref('read')
 const notice = ref(''), error = ref(''), busy = ref(false)
 
 async function load() {
@@ -167,7 +168,7 @@ onMounted(load)
         <button type="button" class="ghost" :disabled="busy" @click="revoke">撤销该库权限</button>
       </div>
       <p class="ok" v-if="notice">{{ notice }}</p>
-      <p class="tip">撤权后对方下一次请求即失效，已开始的流不会被主动断开；旧引用再次请求返回 404。</p>
+      <p class="tip">撤权后，后续请求会重新校验权限，正在生成的答复也会在推送期间复核权限。</p>
     </section>
 
     <DocumentManager v-if="me && !demo" :kb="kb.trim()" />

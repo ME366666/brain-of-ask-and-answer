@@ -29,3 +29,17 @@ test('truncated stream is not a completed answer', async () => {
   reply('event: delta\ndata: {"text":"残"}\n\n')
   await assert.rejects(ask({}, () => {}), /连接中断/)
 })
+
+for (const kind of ['done', 'error']) {
+  test('release open stream on '+kind, async () => {
+    let cancelled = false
+    globalThis.fetch = async () => new Response(new ReadableStream({
+      start(c) { c.enqueue(new TextEncoder().encode('event: '+kind+'\ndata: {"message":"中断"}\n\n')) },
+      cancel() { cancelled = true }
+    }))
+    const action = ask({}, () => {})
+    if (kind==='error') await assert.rejects(action,/中断/)
+    else await action
+    assert.equal(cancelled,true)
+  })
+}

@@ -21,7 +21,7 @@ function headers(extra = {}, json = false) {
 async function send(path, options = {}) {
   const json = Boolean(options.body) && !(options.body instanceof FormData)
   const signal = requests.signal
-  const r = await fetch('/api/' + path, { ...options, signal, headers: headers(options.headers, json) })
+  const r = await fetch('/api/' + path, { cache: 'no-store', ...options, signal, headers: headers(options.headers, json) })
   signal.throwIfAborted()
   if (r.status === 401) {
     // 登录和注册失败的 401 由页面提示，不能当成"会话过期"清掉别人的登录状态。
@@ -64,24 +64,29 @@ export async function ask(body, onEvent) {
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
   let pending = ''
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    pending += decoder.decode(value, { stream: true })
-    const packets = pending.replace(/\r\n/g, '\n').split('\n\n')
-    pending = packets.pop()
-    for (const packet of packets) {
-      const [name, payload] = packet.split('\n')
-      const kind = name.slice(7), data = JSON.parse(payload.slice(6))
-      if (kind === 'error') {
-        if (data.status === 401) clear()
-        throw Object.assign(new Error(data.message), { status: data.status })
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      pending += decoder.decode(value, { stream: true })
+      const packets = pending.replace(/\r\n/g, '\n').split('\n\n')
+      pending = packets.pop()
+      for (const packet of packets) {
+        const [name, payload] = packet.split('\n')
+        const kind = name.slice(7), data = JSON.parse(payload.slice(6))
+        if (kind === 'error') {
+          if (data.status === 401) clear()
+          throw Object.assign(new Error(data.message), { status: data.status })
+        }
+        onEvent(kind, data)
+        if (kind === 'done') return
       }
-      onEvent(kind, data)
-      if (kind === 'done') return
     }
+    throw new Error('连接中断，请刷新会话或重试')
+  } finally {
+    await reader.cancel().catch(() => {})
+    reader.releaseLock()
   }
-  throw new Error('连接中断，请刷新会话或重试')
 }
 
 export async function patch(path, body) {
