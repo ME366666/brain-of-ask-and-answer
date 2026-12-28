@@ -33,6 +33,10 @@ async def search(state: QAState):
                    tenant_id=state["actor"].tenant_id, kb_id=state["kb_id"],
                    query=state["query"], top_k=state.get("top_k", 5))
     try:
+        if state.get("managed_corpus") and config.MODE == "local":
+            from .services import library
+            if await library.scope(req.tenant_id, req.kb_id).exists():
+                return {"hits": await library.search(req)}
         return {"hits": await retrieval.retrieve(req)}
     except (httpx.TimeoutException, TimeoutError):
         return {"reason": "timeout"}
@@ -41,6 +45,11 @@ async def search(state: QAState):
 
 def rank(state: QAState):
     try:
+        if not state.get("rerank_enabled", True):
+            from .ai import local
+            hits = state["hits"]
+            return {"evidence": local.rerank(state["resolved"], retrieval.rrf(hits),
+                                             hits=hits, rerank_enabled=False)}
         return {"evidence": retrieval.rerank(state["resolved"], state["hits"])}
     except Exception as exc:
         if config.RETRIEVAL_ENGINE != "bge":
@@ -58,7 +67,7 @@ def model_error(error: deepseek.ModelFailure, budget: deepseek.TokenBudget):
 async def generate(state: QAState):
     evidence = state["evidence"]
     if not evidence:
-        return {"draft": ""}
+        return {"draft": "", "claims": []}
     if config.GENERATION == "extract":
         draft = await generation.chain.ainvoke(evidence)
         size = len(draft)
@@ -100,7 +109,12 @@ async def verify(state: QAState):
 
 def fallback(state: QAState):
     reason = state.get("reason") or "refused"
-    return {"reason": reason, "answer": REASONS[state.get("failure") or reason], "draft": "", "claims": [], "evidence": []}
+    if not state.get("reason") and state["used"] >= config.TOTAL_LIMIT:
+        reason = "budget"
+    message = REASONS[state.get("failure") or reason]
+    if reason == "refused" and "提前" in state.get("resolved", "") and "天" in state["resolved"]:
+        message = "当前知识库中未找到足够依据，无法确认需提前多少天，请核对相关规定。"
+    return {"reason": reason, "answer": message, "draft": "", "claims": [], "evidence": []}
 
 def route(state: QAState):
     if state["verified"]:

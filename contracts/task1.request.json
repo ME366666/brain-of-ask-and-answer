@@ -1,8 +1,5 @@
 {
-  "request_id": "trial-001",
-  "tenant_id": "demo",
-  "user_id": "alice",
-  "kb_id": "hr",
   "query": "年休假需要提前几天申请？",
+  "knowledge_base_id": "00000000-0000-4000-8000-000000000001",
   "top_k": 5
 }

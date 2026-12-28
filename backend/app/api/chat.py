@@ -1,0 +1,125 @@
+import asyncio
+import json
+import logging
+import httpx
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
+from pydantic import Field
+
+from .. import storage, config
+from ..services import knowledge_hub
+from ..identity import current, security
+from ..models.document import Feedback
+from ..schemas import Ask, DTO, Identity, Result
+from ..services import library
+from ..services.chat import checked_events, interrupted, recheck
+from ..services.observability import Run
+
+router = APIRouter()
+
+
+class Rating(DTO):
+    rating: Literal["up", "down"]
+    comment: str = Field(default="", max_length=500)
+
+
+@router.put("/api/requests/{request_id}/feedback")
+async def feedback(request_id: str, body: Rating, actor: Identity = Depends(current)):
+    turn = await storage.Turn.filter(request_id=request_id, session__tenant=actor.tenant_id,
+                                     session__owner=actor.user_id, session__kb_id__in=actor.kb_ids).first()
+    if not turn or turn.result["status"] != "answered":
+        raise HTTPException(404, "没有可评价的回答")
+    if turn.result["citations"]:
+        kb = turn.result["citations"][0]["kb_id"]
+        hidden = await library.removed(actor.tenant_id, kb)
+        if library.redacted(turn.result, hidden)["status"] != "answered":
+            raise HTTPException(404, "引用资料已移除")
+    await Feedback.update_or_create(request_id=request_id, defaults=body.model_dump())
+    return body
+
+
+@router.get("/api/sessions")
+async def sessions(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
+                   actor: Identity = Depends(current)):
+    return await storage.owned(actor).order_by("-created", "-id").offset((page-1)*size).limit(size).values(
+        "id", "kb_id", "title", "created")
+
+@router.get("/api/sessions/{sid}/messages")
+async def messages(sid: str, page: int = Query(1, ge=1), size: int = Query(50, ge=1, le=100),
+                   actor: Identity = Depends(current)):
+    session = await storage.load_session(actor, sid)
+    rows = await storage.Turn.filter(session_id=sid).order_by("id").offset((page-1)*size).limit(size).values(
+        "question", "result")
+    hidden = await library.removed(actor.tenant_id, session.kb_id)
+    for row in rows:
+        row["result"] = library.redacted(row["result"], hidden)
+    return rows
+
+@router.get("/api/citations/{request_id}/{index}")
+async def citation(request_id: str, index: int, actor: Identity = Depends(current)):
+    turn = await storage.Turn.filter(request_id=request_id, session__tenant=actor.tenant_id,
+                                     session__owner=actor.user_id, session__kb_id__in=actor.kb_ids).first()
+    if turn is None or not 1 <= index <= len(turn.result["citations"]):
+        raise HTTPException(404, "未找到可访问的引用")
+    source = turn.result["citations"][index-1]
+    if source["doc_id"] in await library.removed(actor.tenant_id, source["kb_id"]):
+        raise HTTPException(404, "引用资料已移除")
+    if config.MODE == "http":
+        try:
+            return await knowledge_hub.source_detail(source)
+        except (httpx.TimeoutException, TimeoutError):
+            raise HTTPException(504, "来源查询超时，请稍后重试") from None
+        except (ValueError, KeyError, TypeError, httpx.HTTPStatusError):
+            raise HTTPException(409, "原文已变化或暂不可用，请重新提问") from None
+        except httpx.HTTPError:
+            raise HTTPException(503, "知识中枢暂不可用") from None
+    return source
+
+@router.post("/api/chat", response_model=Result)
+async def chat(ask: Ask, actor: Identity = Depends(current), auth=Depends(security)):
+    state = await storage.prepare(actor, ask)
+    run = Run()
+    async for kind, value in checked_events(state, run, auth):
+        if kind == "result":
+            await storage.save(ask.question, value, run.summary)
+            return value
+
+def packet(kind, data):
+    return f"event: {kind}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+@router.post("/api/chat/stream", response_class=StreamingResponse,
+          responses={200: {"content": {"text/event-stream": {}}}})
+async def stream(ask: Ask, actor: Identity = Depends(current), auth=Depends(security)):
+    state = await storage.prepare(actor, ask)
+    run = Run()
+    async def send():
+        try:
+            async for kind, value in checked_events(state, run, auth):
+                if kind == "progress":
+                    yield packet(kind, value)
+                elif kind == "result":
+                    if value.status == "answered":
+                        for offset, char in enumerate(value.answer):
+                            if offset and offset % 32 == 0:
+                                await recheck(state, auth, value)
+                            yield packet("delta", {"text": char})
+                            await asyncio.sleep(.009)
+                    await recheck(state, auth, value)
+                    await storage.save(ask.question, value, run.summary)
+                    yield packet("done", value.model_dump())
+                    return
+        except HTTPException as exc:
+            await interrupted(state)
+            yield packet("error", {"request_id": state["request_id"], "message": exc.detail,
+                                   "status": exc.status_code})
+        except (asyncio.CancelledError, GeneratorExit):
+            await interrupted(state)
+            raise
+        except Exception:
+            await interrupted(state)
+            logging.getLogger("uvicorn.error").warning("stream failed %s", state["request_id"])
+            yield packet("error", {"request_id": state["request_id"], "message": "请求失败，请重试"})
+    return StreamingResponse(send(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})

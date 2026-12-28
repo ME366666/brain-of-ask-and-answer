@@ -53,6 +53,12 @@ export async function put(path, body) {
 
 export async function remove(path) { await send(path, { method: 'DELETE' }) }
 
+export async function uploadDocument(path, file) {
+  const body = new FormData()
+  body.append('file', file)
+  return (await send(path, { method: 'POST', body })).json()
+}
+
 export async function ask(body, onEvent) {
   const res = await send('chat/stream', { method: 'POST', body: JSON.stringify(body) })
   const reader = res.body.getReader()
@@ -67,7 +73,10 @@ export async function ask(body, onEvent) {
     for (const packet of packets) {
       const [name, payload] = packet.split('\n')
       const kind = name.slice(7), data = JSON.parse(payload.slice(6))
-      if (kind === 'error') throw new Error(data.message)
+      if (kind === 'error') {
+        if (data.status === 401) clear()
+        throw Object.assign(new Error(data.message), { status: data.status })
+      }
       onEvent(kind, data)
       if (kind === 'done') return
     }

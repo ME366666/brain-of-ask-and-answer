@@ -1,24 +1,42 @@
-"""独立模拟任务一。仅监听本机，不包含企业数据访问权限。"""
-import asyncio
-import secrets
-from fastapi import FastAPI, HTTPException, Header
-from backend.app.config import TOKEN
-from backend.app.schemas import SearchIn, SearchOut
+"""Offline subset of Knowledge Hub 0.2.0; UUIDs are synthetic."""
+from uuid import UUID, uuid5, NAMESPACE_URL
+
+from fastapi import FastAPI, HTTPException, Query
+
 from backend.app.ai.mock_search import local_search
-from backend.app.identity import DEMO
+from backend.app.schemas import SearchIn
+from backend.app.services.knowledge_hub import Response
 
-app = FastAPI(title="任务一检索服务 · 待双方确认", version="0.1.0")
+app = FastAPI(title="知识中枢离线契约样例", version="0.2.0")
+KB = "00000000-0000-4000-8000-000000000001"
 
-@app.post("/v1/retrieve", response_model=SearchOut)
-async def retrieve(body: SearchIn, authorization: str = Header("")):
-    if not secrets.compare_digest(authorization, "Bearer " + TOKEN):
-        raise HTTPException(401, "凭证无效")
-    evaluation = (body.tenant_id, body.user_id, body.kb_id) == ("demo", "evaluator", "fixture")
-    if not evaluation and not any(u.user_id == body.user_id and u.tenant_id == body.tenant_id
-               and body.kb_id in u.kb_ids for u in DEMO.values()):
-        raise HTTPException(403, "拒绝访问")
-    if body.query == "模拟超时":
-        await asyncio.sleep(6)
-    if body.query == "模拟故障":
-        raise HTTPException(503, "服务暂不可用")
-    return local_search(body)
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/knowledge/bases")
+def bases():
+    return [{"id": KB, "name": "教学样本"}]
+
+
+@app.post("/search", response_model=Response)
+def search(query: str, knowledge_base_id: UUID = UUID(KB), top_k: int = Query(5, ge=1, le=100)):
+    if str(knowledge_base_id) != KB:
+        raise HTTPException(404)
+    if not query.strip():
+        raise HTTPException(422)
+    req = SearchIn(request_id="mock", tenant_id="demo", user_id="mock", kb_id="hr",
+                   query=query, top_k=min(top_k, 20))
+    data = local_search(req)
+
+    def child(c):
+        return dict(knowledge_base_id=KB, document_id=str(uuid5(NAMESPACE_URL, c.doc_id)),
+                    chunk_id=str(uuid5(NAMESPACE_URL, c.chunk_id)), parent_id=None,
+                    chunk_type="child", title=c.title, content=c.text, chunk_index=0,
+                    page_numbers=[], page_number=None, heading_path=[c.location],
+                    rank=c.rank, score=c.score)
+
+    return dict(query=query.strip(), knowledge_base_id=KB, vector_results=list(map(child, data.vector)),
+                bm25_results=list(map(child, data.bm25)))

@@ -13,7 +13,7 @@ class Identity(DTO):
 class Ask(DTO):
     kb_id: str = Field(min_length=1, max_length=80)
     question: str = Field(min_length=1, max_length=1000)
-    session_id: str | None = Field(default=None, max_length=64)
+    session_id: str | None = Field(default=None, min_length=1, max_length=64)
 
 class Chunk(DTO):
     tenant_id: str = Field(min_length=1, max_length=256)
@@ -54,6 +54,8 @@ class Result(DTO):
     trace: list[str]
 
 class QAState(TypedDict, total=False):
+    managed_corpus: bool
+    rerank_enabled: bool
     actor: Identity
     request_id: str
     session_id: str
@@ -80,7 +82,7 @@ class Trace(DTO):
     request_id: str
     trace: list[str]
     retries: int
-    status: Status
+    status: Status | Literal["interrupted"]
     cause: str
     latency_ms: int | None
     search: str | None
@@ -91,6 +93,8 @@ class Trace(DTO):
 
 
 class EvaluationIn(DTO):
+    rerank_enabled: bool = True
+    previous_question: str = Field(default="", max_length=1000)
     kb_id: str = Field(min_length=1, max_length=80)
     question: str = Field(min_length=1, max_length=1000)
     top_k: int = Field(default=5, ge=1, le=20)
@@ -120,6 +124,8 @@ class Attempt(DTO):
 
 
 class EvaluationOut(Trace):
+    rerank_enabled: bool = True
+    previous_question: str = ""
     question: str
     kb_id: str
     top_k: int

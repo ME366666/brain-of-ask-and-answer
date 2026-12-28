@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, nextTick, watch, onMounted, onUnmounted } from 'vue'
-import { get, ask } from '../api.js'
+import { get, ask, put } from '../api.js'
 import { profile } from '../auth.js'
 
 const props = defineProps({ active: Boolean })
@@ -17,7 +17,15 @@ const samples = computed(() => kb.value === 'hr' ? [
 const steps = {rewrite:'理解问题',retrieve:'检索资料',rerank:'筛选条款',generate:'整理答复',verify:'核对原文',fallback:'检查可答范围'}
 const scroll = () => nextTick(() => { if (feed.value) feed.value.scrollTop = feed.value.scrollHeight })
 
-async function refresh() { history.value = await get('sessions?size=100') }
+async function allSessions() {
+  const list = []
+  for (let page = 1; ; page++) {
+    const block = await get('sessions?size=100&page=' + page)
+    list.push(...block)
+    if (block.length < 100) return list
+  }
+}
+async function refresh() { history.value = await allSessions() }
 function reset() {
   if (!busy.value) resetView()
 }
@@ -48,7 +56,7 @@ async function submit(q) {
   scroll()
   try {
     await ask({kb_id:kb.value, question, session_id:sid.value}, (kind, payload) => {
-      if (kind==='progress') turn.progress=steps[payload.node]
+      if (kind==='progress') { turn.progress=steps[payload.node]; sid.value=payload.session_id }
       if (kind==='delta') { turn.progress=''; turn.result.answer+=payload.text }
       if (kind==='done') { turn.result=payload; sid.value=payload.session_id; turn.progress='' }
       scroll()
@@ -59,6 +67,12 @@ async function submit(q) {
     if (!turn.result.status) turn.result.answer='本轮未完成，请重试。'
     await handleError(e)
   } finally { busy.value=false }
+}
+async function rate(turn, rating) {
+  try {
+    await put('requests/' + turn.result.request_id + '/feedback', { rating })
+    turn.rating = rating
+  } catch (e) { await handleError(e) }
 }
 async function source(turn,index) {
   if (turn.show===index) { turn.show=null; return }
@@ -80,7 +94,7 @@ async function loadAccess() {
   const version = ++revision
   try {
     const [info, allowed, sessions] = await Promise.all([
-      get('health'), get('knowledge-bases'), get('sessions?size=100')
+      get('health'), get('knowledge-bases'), allSessions()
     ])
     if (version !== revision) return
     health.value = info
@@ -153,7 +167,8 @@ onUnmounted(() => {
           <p v-if="!ready">当前账号还没有知识库权限，先到「账号与授权」查看自己的授权状态，或请管理员授权后再提问。</p>
           <button v-if="!ready" class="link" @click="loadAccess">刷新权限</button>
           <p v-else-if="kb==='hr'">从员工手册和考勤办法中查找条款，点开出处即可核对原文。</p>
-          <p v-else>这里仅收录申请步骤，可用于测试资料不足时的答复。</p>
+          <p v-else-if="kb==='fixture'">这里仅收录申请步骤，可用于测试资料不足时的答复。</p>
+          <p v-else>输入问题，在当前授权库内查找资料。</p>
           <div class="examples" v-if="ready">
             <button v-for="q in samples" :key="q" :disabled="busy" @click="submit(q)">{{q}} <span>↗</span></button>
           </div>
@@ -163,7 +178,15 @@ onUnmounted(() => {
           <h3>问答大脑 <small>{{turn.progress}}</small></h3>
           <div class="answer">{{turn.result.answer}}</div>
           <button class="cite" v-for="(c,j) in turn.result.citations" :key="c.chunk_id" @click="source(turn,j)">[{{j+1}}] {{c.title}} · {{c.location}}　{{turn.show===j?'收起':'查看原文'}}</button>
-          <blockquote v-if="turn.show!=null">{{turn.source.text}}</blockquote>
+          <blockquote v-if="turn.show!=null">
+            {{ turn.source.text }}
+            <small v-if="turn.source.document_version"> · 版本 {{ turn.source.document_version }}</small>
+            <details v-if="turn.source.parent_content"><summary>查看上级段落</summary>{{ turn.source.parent_content }}</details>
+          </blockquote>
+          <div v-if="turn.result.status === 'answered'">
+            <button class="link" @click="rate(turn,'up')">{{ turn.rating === 'up' ? '✓ ' : '' }}有帮助</button>
+            <button class="link" @click="rate(turn,'down')">{{ turn.rating === 'down' ? '✓ ' : '' }}没帮助</button>
+          </div>
           <details v-if="turn.result.trace"><summary>查看处理记录</summary>
             <p>{{turn.result.trace.map(n=>steps[n]).join(' → ')}}</p>
             请求编号　{{turn.result.request_id}}

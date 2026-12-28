@@ -45,10 +45,11 @@ class Run:
             extract_chars=None if online else state["used"])
 
 
-async def evaluate(actor: Identity, body: EvaluationIn) -> EvaluationOut:
+async def evaluate(actor: Identity, body: EvaluationIn, *, managed=False) -> EvaluationOut:
     run = Run(evaluation=True)
-    initial = QAState(actor=actor, request_id=uuid4().hex, session_id=uuid4().hex,
-                      previous="", rounds=0, used=0, reason="", **body.model_dump())
+    initial = QAState(managed_corpus=managed, actor=actor, request_id=uuid4().hex, session_id=uuid4().hex,
+                      previous=body.previous_question, rounds=0, used=0, reason="",
+                      **body.model_dump(exclude={"previous_question"}))
     async for kind, result in events(initial, run):
         if kind == "result":
             return EvaluationOut(**run.summary.model_dump(), **body.model_dump(),

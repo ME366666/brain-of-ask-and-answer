@@ -1,43 +1,87 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "任务一检索服务 · 待双方确认",
-    "version": "0.1.0"
+    "title": "知识中枢离线契约样例",
+    "version": "0.2.0"
   },
   "paths": {
-    "/v1/retrieve": {
-      "post": {
-        "summary": "Retrieve",
-        "operationId": "retrieve_v1_retrieve_post",
-        "parameters": [
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "Authorization"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SearchIn"
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           }
-        },
+        }
+      }
+    },
+    "/knowledge/bases": {
+      "get": {
+        "summary": "Bases",
+        "operationId": "bases_knowledge_bases_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search": {
+      "post": {
+        "summary": "Search",
+        "operationId": "search_search_post",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Query"
+            }
+          },
+          {
+            "name": "knowledge_base_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "default": "00000000-0000-4000-8000-000000000001",
+              "title": "Knowledge Base Id"
+            }
+          },
+          {
+            "name": "top_k",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 5,
+              "title": "Top K"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchOut"
+                  "$ref": "#/components/schemas/Response"
                 }
               }
             }
@@ -58,6 +102,103 @@
   },
   "components": {
     "schemas": {
+      "Child": {
+        "properties": {
+          "chunk_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Chunk Id"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "knowledge_base_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Knowledge Base Id"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "chunk_type": {
+            "type": "string",
+            "title": "Chunk Type"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "chunk_index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Chunk Index"
+          },
+          "page_numbers": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Page Numbers",
+            "default": []
+          },
+          "page_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Number"
+          },
+          "heading_path": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Heading Path",
+            "default": []
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Rank"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chunk_id",
+          "document_id",
+          "knowledge_base_id",
+          "chunk_type",
+          "title",
+          "content",
+          "chunk_index",
+          "rank",
+          "score"
+        ],
+        "title": "Child"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -71,147 +212,40 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
-      "Hit": {
+      "Response": {
         "properties": {
-          "tenant_id": {
-            "type": "string",
-            "maxLength": 256,
-            "minLength": 1,
-            "title": "Tenant Id"
-          },
-          "kb_id": {
-            "type": "string",
-            "maxLength": 256,
-            "minLength": 1,
-            "title": "Kb Id"
-          },
-          "doc_id": {
-            "type": "string",
-            "maxLength": 256,
-            "minLength": 1,
-            "title": "Doc Id"
-          },
-          "chunk_id": {
-            "type": "string",
-            "maxLength": 256,
-            "minLength": 1,
-            "title": "Chunk Id"
-          },
-          "title": {
-            "type": "string",
-            "maxLength": 256,
-            "minLength": 1,
-            "title": "Title"
-          },
-          "location": {
-            "type": "string",
-            "maxLength": 256,
-            "minLength": 1,
-            "title": "Location"
-          },
-          "text": {
-            "type": "string",
-            "maxLength": 5000,
-            "minLength": 1,
-            "title": "Text"
-          },
-          "rank": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Rank"
-          },
-          "score": {
-            "type": "number",
-            "title": "Score"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "tenant_id",
-          "kb_id",
-          "doc_id",
-          "chunk_id",
-          "title",
-          "location",
-          "text",
-          "rank",
-          "score"
-        ],
-        "title": "Hit"
-      },
-      "SearchIn": {
-        "properties": {
-          "request_id": {
-            "type": "string",
-            "title": "Request Id"
-          },
-          "tenant_id": {
-            "type": "string",
-            "title": "Tenant Id"
-          },
-          "user_id": {
-            "type": "string",
-            "title": "User Id"
-          },
-          "kb_id": {
-            "type": "string",
-            "title": "Kb Id"
-          },
           "query": {
             "type": "string",
-            "maxLength": 2000,
-            "minLength": 1,
             "title": "Query"
           },
-          "top_k": {
-            "type": "integer",
-            "maximum": 20.0,
-            "minimum": 1.0,
-            "title": "Top K",
-            "default": 5
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "request_id",
-          "tenant_id",
-          "user_id",
-          "kb_id",
-          "query"
-        ],
-        "title": "SearchIn"
-      },
-      "SearchOut": {
-        "properties": {
-          "request_id": {
+          "knowledge_base_id": {
             "type": "string",
-            "title": "Request Id"
+            "format": "uuid",
+            "title": "Knowledge Base Id"
           },
-          "bm25": {
+          "vector_results": {
             "items": {
-              "$ref": "#/components/schemas/Hit"
+              "$ref": "#/components/schemas/Child"
             },
             "type": "array",
-            "title": "Bm25"
+            "title": "Vector Results"
           },
-          "vector": {
+          "bm25_results": {
             "items": {
-              "$ref": "#/components/schemas/Hit"
+              "$ref": "#/components/schemas/Child"
             },
             "type": "array",
-            "title": "Vector"
+            "title": "Bm25 Results"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
-          "request_id",
-          "bm25",
-          "vector"
+          "query",
+          "knowledge_base_id",
+          "vector_results",
+          "bm25_results"
         ],
-        "title": "SearchOut"
+        "title": "Response"
       },
       "ValidationError": {
         "properties": {

@@ -1,0 +1,49 @@
+"""Run the existing graph and revalidate access before releasing its answer."""
+import logging
+
+from anyio import CancelScope
+from fastapi import HTTPException
+
+from .. import storage
+from ..graph import events
+from ..identity import authorize, current
+from .library import removed
+
+
+async def recheck(state, auth, result):
+    actor = await current(auth)
+    original = state["actor"]
+    if (actor.user_id, actor.tenant_id) != (original.user_id, original.tenant_id):
+        raise HTTPException(403, "账号已变更")
+    authorize(actor, state["kb_id"])
+    hidden = await removed(actor.tenant_id, state["kb_id"])
+    if any(c.doc_id in hidden or c.tenant_id != actor.tenant_id or c.kb_id != state["kb_id"]
+           for c in result.citations):
+        raise HTTPException(403, "引用资料已不可用")
+
+
+async def checked_events(state, run, auth):
+    try:
+        async for kind, value in events(state, run):
+            if kind == "progress":
+                yield kind, value
+            elif kind == "result":
+                await recheck(state, auth, value)
+                yield kind, value
+                return
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logging.getLogger("uvicorn.error").error("QA %s: %s", state["request_id"], type(exc).__name__)
+    raise HTTPException(503, "问答服务暂时不可用，请稍后重试")
+
+
+async def interrupted(state):
+    # Never store an unverified draft or partial answer.
+    with CancelScope(shield=True):
+        await storage.Turn.get_or_create(
+            request_id=state["request_id"],
+            defaults={"session_id": state["session_id"], "question": state["question"],
+                      "result": {"request_id": state["request_id"], "session_id": state["session_id"],
+                                 "answer": "本轮已中断，请重试。", "status": "interrupted",
+                                 "trace": [], "rounds": 1, "citations": []}})
