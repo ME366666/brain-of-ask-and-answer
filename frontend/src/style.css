@@ -4,3 +4,50 @@ main{min-width:0;flex:1;display:flex;flex-direction:column}header{display:flex;a
 article{padding:24px 0;overflow-wrap:anywhere}.question{margin-left:auto;width:fit-content;background:#e8f3f1;padding:10px 16px;border-radius:16px 16px 3px 16px;max-width:88%}h3{font-size:15px;margin:15px 0 5px;color:#106960}.answer,blockquote{white-space:pre-line;line-height:1.9}.cite{margin:10px 5px 0 0;background:#f1f6f5;color:#106960;border-radius:6px;font-size:13px;text-align:left}blockquote{margin:10px 0;border-left:3px solid #279a8c;padding:9px 16px;background:#f6f9f9}details{margin-top:11px}summary{cursor:pointer}
 footer{padding:14px 0;width:min(760px,94%)}form{display:flex;align-items:flex-end;padding:12px;border-radius:16px;border:1px solid #bdd3d0;box-shadow:0 4px 18px #1948420d}form:focus-within{border-color:#168274}textarea{flex:1;resize:none;outline:none;border:0;padding:4px;min-width:0}form button{padding:8px 17px}footer small{display:block;text-align:center;margin-top:7px}[role=alert]{color:#aa3827}
 @media(max-width:760px){aside{display:none}aside.visible{display:flex;position:fixed;inset:0 auto 0 0;z-index:4}.veil{display:block;position:fixed;inset:0;background:#0004;z-index:3}.menu{display:block}header{padding:10px 7px}header span{font-size:11px}.examples{grid-template-columns:1fr}.welcome{padding-top:32px}h1{font-size:26px}section{padding:0 16px}select{max-width:50%}}
+
+/* 账号、登录门禁与管理页。与问答页共用同一套底色和强调色。 */
+.gate{display:flex;min-height:100dvh;align-items:center;justify-content:center;padding:24px;background:#f1f6f5}
+.card{display:block;width:100%;max-width:402px;background:#fff;border:1px solid #dbe6e5;border-radius:16px;padding:28px 26px 22px;box-shadow:0 12px 34px #1948420f}
+.card .mark{margin:0 auto;background:#e2f3ee;color:#00695f}
+.card h1{font-size:24px;margin:14px 0 4px;text-align:center}
+.card .lead{font-size:13px;color:#63777a;margin:0 0 18px;text-align:center;line-height:1.7}
+.card label{display:block;font-size:13px;color:#577173;margin-bottom:12px}
+.card input{display:block;width:100%;margin-top:5px;padding:10px 12px;border:1px solid #c6d7d4;border-radius:10px;font:inherit;color:inherit;background:#fbfdfd}
+.card input:focus{outline:2px solid #138e86;outline-offset:-1px;border-color:#168274}
+.card button[type=submit]{width:100%;padding:11px;margin-top:6px;font-weight:600}
+.card .other{font-size:13px;color:#63777a;text-align:center;margin:10px 0 0}
+.card .ok{color:#1c6b4b}
+.link{background:transparent;border-radius:0;padding:0 2px;color:#0c7a6f;text-decoration:underline;text-underline-offset:2px;font-size:inherit}
+.link:hover{background:transparent;color:#0b504a}
+.shell aside small.me{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding-top:13px;border-top:1px solid #dbe6e5;line-height:1.9}
+.shell aside small.me span{flex:1 1 100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .act{padding:5px 10px;margin-left:6px;border-radius:8px;font-size:13px;color:#0e7f74}
+header .state{margin-left:auto}
+.admin{max-width:760px;margin:0 auto;padding:28px 22px 60px}
+.admin header{padding:0 0 14px;border-bottom:1px solid #e9eeee;display:block}
+.admin header .back{font-size:13px}
+.admin header h1{font-size:24px;margin:10px 0 4px}
+.admin header p{font-size:13px;color:#63777a;margin:0;line-height:1.75}
+.panel{border:1px solid #dbe6e5;border-radius:14px;padding:18px 20px;margin:18px 0}
+.panel h2{font-size:16px;margin:0 0 10px;color:#106960}
+.panel.muted{background:#f7fafa;border-style:dashed}
+.panel dl{display:grid;grid-template-columns:88px 1fr;gap:7px 12px;margin:0;font-size:14px}
+.panel dt{color:#577173}
+.panel dd{margin:0;overflow-wrap:anywhere}
+.panel dd.id{font-family:Consolas,"Courier New",monospace;font-size:13px}
+.panel .row{display:flex;gap:14px;flex-wrap:wrap}
+.panel .row label{flex:1 1 200px}
+.panel label{display:block;font-size:13px;color:#577173;margin-bottom:12px}
+.panel input,.panel select{display:block;width:100%;margin-top:5px;padding:9px 11px;border:1px solid #c6d7d4;border-radius:9px;font:inherit;color:inherit;background:#fff}
+.panel input:focus,.panel select:focus{outline:2px solid #138e86;outline-offset:-1px}
+.panel .acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.panel .acts button{display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 18px;border-radius:9px;background:#106960;color:#fff;font-weight:600}
+.panel .acts button:hover{background:#0b504a}
+.panel .acts button.ghost{background:transparent;color:#aa3827;border:1px solid #e2c7c0}
+.panel .acts button.ghost:hover{background:#fbf1ee}
+.panel .tip{font-size:12.5px;color:#63777a;line-height:1.75;margin:8px 0}
+.panel .ok{color:#1c6b4b;font-size:13px;margin:10px 0 0}
+.panel ul{margin:6px 0 0;padding-left:18px;font-size:13px;color:#4c5f62;line-height:1.9}
+.panel code{font-family:Consolas,"Courier New",monospace;font-size:12px;background:#eef4f3;padding:1px 5px;border-radius:5px}
+.admin [role=alert]{color:#aa3827;font-size:13px;margin-top:10px}
+@media(max-width:760px){header .act{padding:4px 7px;font-size:12px}.admin{padding:18px 14px 48px}.panel dl{grid-template-columns:72px 1fr}}
