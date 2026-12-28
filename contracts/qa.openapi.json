@@ -853,6 +853,16 @@
               "type": "integer",
               "title": "Index"
             }
+          },
+          {
+            "name": "context",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Context"
+            }
           }
         ],
         "responses": {

@@ -51,3 +51,9 @@ header .state{margin-left:auto}
 .panel code{font-family:Consolas,"Courier New",monospace;font-size:12px;background:#eef4f3;padding:1px 5px;border-radius:5px}
 .admin [role=alert]{color:#aa3827;font-size:13px;margin-top:10px}
 @media(max-width:760px){header .act{padding:4px 7px;font-size:12px}.admin{padding:18px 14px 48px}.panel dl{grid-template-columns:72px 1fr}}
+.ref-link{text-decoration:underline;padding:0 3px}
+blockquote div,.question{white-space:pre-wrap}
+.rating{margin-top:12px}
+.rating>button{border:1px solid #d7e5e3;border-radius:20px;padding:3px 12px;font-size:13px;margin:0 6px 5px 0}
+.rating>button[aria-pressed=true]{background:#106960;color:white}
+.rating form{margin-top:6px}

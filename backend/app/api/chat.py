@@ -58,13 +58,15 @@ async def messages(sid: str, page: int = Query(1, ge=1), size: int = Query(50, g
     visible = {row["result"]["request_id"]: row for row in rows
                if row["result"]["status"] == "answered"}
     if visible:
-        ratings = await Feedback.filter(request_id__in=list(visible)).values("request_id", "rating")
+        ratings = await Feedback.filter(request_id__in=list(visible)).values("request_id", "rating", "comment")
         for vote in ratings:
             visible[vote["request_id"]]["rating"] = vote["rating"]
+            if vote["comment"]:
+                visible[vote["request_id"]]["comment"] = vote["comment"]
     return rows
 
 @router.get("/api/citations/{request_id}/{index}")
-async def citation(request_id: str, index: int, actor: Identity = Depends(current)):
+async def citation(request_id: str, index: int, actor: Identity = Depends(current), context: bool = False):
     turn = await storage.Turn.filter(request_id=request_id, session__tenant=actor.tenant_id,
                                      session__owner=actor.user_id, session__kb_id__in=actor.kb_ids).first()
     if turn is None or not 1 <= index <= len(turn.result["citations"]):
@@ -81,6 +83,21 @@ async def citation(request_id: str, index: int, actor: Identity = Depends(curren
             raise HTTPException(409, "原文已变化或暂不可用，请重新提问") from None
         except httpx.HTTPError:
             raise HTTPException(503, "知识中枢暂不可用") from None
+    if context:
+        # Only expose adjacent passages from the same accessible document.
+        if config.MODE == "mock":
+            from ..ai.mock_search import CORPUS
+            chunks = CORPUS
+        else:
+            chunks = await library.rows(actor.tenant_id, source["kb_id"])
+        doc = [c for c in chunks if c.tenant_id == actor.tenant_id
+               and c.kb_id == source["kb_id"] and c.doc_id == source["doc_id"]]
+        matches = [i for i, c in enumerate(doc) if c.chunk_id == source["chunk_id"]]
+        if (len(matches) != 1 or not source.get("location", "").strip()
+                or any(getattr(doc[matches[0]], k) != source[k] for k in ("text", "location", "title"))):
+            raise HTTPException(409, "原文或位置已变化，无法定位，请重新提问")
+        pos = matches[0]
+        return {**source, "passages": doc[max(0, pos-3):pos+4]}
     return source
 
 @router.post("/api/chat", response_model=Result)
