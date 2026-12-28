@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { get, put, remove } from '../api.js'
+import { get, put, remove, patch } from '../api.js'
 import { token, profile, DEMO } from '../auth.js'
 
 const me = ref(null)
@@ -10,7 +10,6 @@ const notice = ref(''), error = ref(''), busy = ref(false)
 
 // 草案里仍未实现的端点。页面只做占位，避免联调时误以为有接口。
 const pending = [
-  { api: 'PATCH /api/users/{id}/role', use: '调整员工与管理员角色' },
   { api: 'POST /api/knowledge-bases', use: '新建知识库，创建者获得管理权限' },
   { api: 'PATCH·DELETE /api/knowledge-bases/{kb_id}', use: '改名、改说明、下架知识库' },
   { api: 'POST /api/knowledge-bases/{kb_id}/documents', use: '上传文档并轮询解析状态' },
@@ -27,6 +26,7 @@ async function load() {
     me.value = fresh
     profile.value = fresh
     bases.value = allowed
+    if (!demo && fresh.role === 'admin') await listUsers(page.value)
     if (bases.value.length && !bases.value.some(b => b.id === kb.value)) kb.value = bases.value[0].id
     error.value = ''
   } catch (e) {
@@ -69,6 +69,40 @@ async function copy() {
   } catch { error.value = '浏览器不允许自动复制，请手动选中复制' }
 }
 
+const members = ref([]), page = ref(1), total = ref(0), roleNotice = ref('')
+const pageSize = 10
+
+async function listUsers(next) {
+  const data = await get('users?page=' + next + '&size=' + pageSize)
+  members.value = data.items
+  total.value = data.total
+  page.value = next
+}
+
+async function manage(next, user = null) {
+  if (busy.value) return
+  busy.value = true
+  error.value = roleNotice.value = ''
+  try {
+    if (user) {
+      const role = user.role === 'admin' ? 'employee' : 'admin'
+      const label = role === 'admin' ? '管理员' : '员工'
+      if (!window.confirm('确认将 ' + user.username + ' 设为' + label + '？')) return
+      await patch('users/' + user.id + '/role', { role })
+      roleNotice.value = user.username + ' 已设为' + label
+      if (user.id === me.value.id) {
+        members.value = []
+        await load()
+        return
+      }
+    }
+    await listUsers(next)
+  } catch (e) {
+    if (e.status === 403) { members.value = []; await load() }
+    if (e.status !== 401) error.value = e.message
+  } finally { busy.value = false }
+}
+
 onMounted(load)
 </script>
 
@@ -91,6 +125,25 @@ onMounted(load)
         <dd>{{ me?.kb_ids?.length ? me.kb_ids.join('、') : '暂无，需管理员授权' }}</dd>
       </dl>
     </section>
+
+    <section v-if="!demo && me?.role === 'admin'" class="panel">
+      <h2>账号角色 · {{ total }} 人</h2>
+      <p class="tip">管理员可以调整本租户的角色。知识库阅读权限需单独授予。</p>
+      <div v-for="u in members" :key="u.id" class="acts">
+        <strong style="overflow-wrap:anywhere">{{ u.username }}{{ u.id === me.id ? '（我）' : '' }}</strong>
+        <span>{{ u.role === 'admin' ? '管理员' : '员工' }}</span>
+        <button class="ghost" :disabled="busy" @click="manage(page, u)">
+          {{ u.role === 'admin' ? '设为员工' : '设为管理员' }}
+        </button>
+        <button class="ghost" :disabled="busy" @click="target = u.id">填入授权栏</button>
+      </div>
+      <div v-if="total > pageSize" class="acts">
+        <button :disabled="busy || page === 1" @click="manage(page - 1)">上一页</button>
+        <span>{{ page }} / {{ Math.ceil(total / pageSize) }}</span>
+        <button :disabled="busy || page * pageSize >= total" @click="manage(page + 1)">下一页</button>
+      </div>
+    </section>
+    <p v-if="roleNotice" class="ok" role="status">{{ roleNotice }}</p>
 
     <section v-if="me && !demo" class="panel">
       <h2>成员授权</h2>
