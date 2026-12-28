@@ -74,3 +74,7 @@ export async function ask(body, onEvent) {
   }
   throw new Error('连接中断，请刷新会话或重试')
 }
+
+export async function patch(path, body) {
+  return (await send(path, { method: 'PATCH', body: JSON.stringify(body) })).json()
+}

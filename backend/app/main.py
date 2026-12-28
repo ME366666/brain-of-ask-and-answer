@@ -15,6 +15,7 @@ from .ai import semantic_gate
 from .api.diagnostics import router
 from .api.auth import router as auth_router
 from .api.members import router as members_router
+from .api.users import router as users_router
 from . import accounts
 from .services.observability import Run
 from .identity import current, LABELS
@@ -33,6 +34,7 @@ app = FastAPI(title="问答大脑 · T7-2", version="0.2.0", lifespan=lifespan)
 app.include_router(router)
 app.include_router(auth_router)
 app.include_router(members_router)
+app.include_router(users_router)
 
 
 @app.exception_handler(RequestValidationError)
