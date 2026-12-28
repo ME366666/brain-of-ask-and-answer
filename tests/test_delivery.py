@@ -30,9 +30,13 @@ def test_document_lifecycle(client, monkeypatch):
     assert client.put(vote, json={"rating": "up"}).status_code == 404
     for rating in ("up", "down"):
         assert client.put(vote, json={"rating": rating}, headers=headers).json()["rating"] == rating
+        history_url = "/api/sessions/" + reply["session_id"] + "/messages"
+        assert client.get(history_url, headers=headers).json()[0]["rating"] == rating
+        assert client.get(history_url).status_code == 404
     assert client.delete(url + "/" + key, headers=headers).status_code == 204
     assert client.get(f"/api/citations/{rid}/1", headers=headers).status_code == 404
     history = client.get("/api/sessions/" + reply["session_id"] + "/messages", headers=headers)
+    assert "rating" not in history.json()[0]
     assert "三次" not in history.text
     assert client.post("/api/chat", headers=headers, json=body).json()["status"] == "refused"
 
