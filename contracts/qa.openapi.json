@@ -980,6 +980,16 @@
               "type": "string",
               "title": "Kb Id"
             }
+          },
+          {
+            "name": "background",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Background"
+            }
           }
         ],
         "requestBody": {

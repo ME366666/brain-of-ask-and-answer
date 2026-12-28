@@ -15,7 +15,7 @@ def main():
     from backend.app import config
     from backend.app.main import app
     from backend.app.ai.mock_search import CORPUS
-    from backend.app.schemas import EvaluationOut
+    from scripts.audit_export import checked_result
 
     root = config.ROOT
     config.LOCAL_CORPUS = root / "mock/chunks.json"
@@ -23,13 +23,13 @@ def main():
     route = "/api/evaluation/query"
     schema = app.openapi()
     schema["paths"] = {route: schema["paths"][route]}
-    docs = {(c.kb_id, c.doc_id, c.chunk_id) for c in CORPUS}
+    docs = {(c.kb_id, c.doc_id, c.chunk_id): c.text for c in CORPUS}
     cases, runs = [], []
     with TestClient(app, headers={"Authorization": "Bearer " + secret}) as client:
         def record(key, body):
             res = client.post(route, json=body)
             res.raise_for_status()
-            output = EvaluationOut.model_validate(res.json()).model_dump()
+            output = checked_result(res.json(), body, docs)
             runs.append(dict(id=key, request=body, response=output))
 
         with (root / "tests/qa50.csv").open(encoding="utf-8-sig") as src:

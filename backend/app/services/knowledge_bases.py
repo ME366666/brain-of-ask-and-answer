@@ -64,5 +64,6 @@ async def retire(tenant, kb_id):
         row.cleanup_pending = True
         await row.save(update_fields=["retired_at", "cleanup_pending"])
         await Membership.filter(tenant=tenant, kb_id=row.id).delete()
-        from ..models.document import Document
+        from ..models.document import Document, DocumentJob
+        await DocumentJob.filter(tenant=tenant, kb_id=kb_id).delete()
         await Document.filter(tenant=tenant, kb_id=row.id).delete()

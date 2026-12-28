@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from tortoise import Tortoise
 
 from . import config
+from .models.document import DocumentJob
 from .api.documents import router as documents_router
 from .ai import semantic_gate
 from .api.diagnostics import router
@@ -22,6 +23,8 @@ async def lifespan(app):
     await Tortoise.init(**config.orm_options(["backend.app.storage", "backend.app.accounts", "backend.app.models.knowledge_base",
                                                "backend.app.models.document"]))
     await Tortoise.generate_schemas(safe=True)
+    # Single-process local server: a previous worker cannot resume its in-memory upload.
+    await DocumentJob.filter(status__in=["parsing", "indexing"]).update(status="failed", error_code="interrupted")
     try:
         yield
     finally:

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { get, remove, uploadDocument } from '../api.js'
 
 const props = defineProps({ kb: String })
@@ -11,39 +11,74 @@ onMounted(async () => {
   try { mode.value = (await get('health')).search }
   catch { mode.value = 'unavailable' }
 })
+const labels = { parsing: '解析中', indexing: '正在建索引', ready: '可检索', failed: '处理失败' }
+const reasons = {
+  ocr_required: '扫描件需要先做文字识别', encrypted_pdf: '请先解除 PDF 加密',
+  no_text: '没有可检索的文字', unsupported_encoding: '请转为 UTF-8 或 GB18030',
+  interrupted: '服务重启，请重新上传', access_revoked: '管理权限已失效',
+  index_failed: '索引构建失败，请检查检索服务', invalid_document: '内容损坏或格式不符',
+  too_many_pages: 'PDF 超过 500 页', too_many_chunks: '片段过多，请拆分文档',
+  too_much_text: '正文过长，请拆分文档', invalid_text: '文本格式无效',
+  invalid_pdf: 'PDF 格式无效', invalid_docx: 'DOCX 格式无效',
+  library_unavailable: '原知识库不可用，请重新选择',
+  docx_too_large: '解压后的文件超限', parse_failed: '解析失败，请检查文件'
+}
+const processing = item => ['parsing', 'indexing'].includes(item.status)
+let timer, revision = 0
+function cancel() {
+  revision++
+  clearTimeout(timer)
+  busy.value = false
+}
+onUnmounted(cancel)
 watch(() => props.kb, () => {
+  cancel()
   items.value = []
   total.value = 0
   page.value = 1
   message.value = ''
 })
 
-async function run(action, next = 1) {
+async function run(action, next = 1, receipt = '') {
   if (busy.value || !props.kb) return
-  const url = path()
+  clearTimeout(timer)
+  const url = path(), current = ++revision
   busy.value = true
-  message.value = ''
+  if (!receipt) message.value = ''
   try {
-    if (action) await action(url)
-    const data = await get(url + '?size=10&page=' + next)
-    if (url !== path()) return
+    if (action) {
+      const task = await action(url)
+      if (current !== revision) return
+      if (task?.id) receipt = '处理编号 ' + task.id + ' · '
+    }
+    let data = await get(url + '?size=10&page=' + next)
+    if (current !== revision) return
+    if (!data.items.length && next > 1) {
+      next = 1
+      data = await get(url + '?size=10&page=1')
+      if (current !== revision) return
+    }
     items.value = data.items
     total.value = data.total
     page.value = next
-    message.value = '共 ' + data.total + ' 份文档'
+    message.value = receipt + '共 ' + data.total + ' 份文档'
+    if (data.items.some(processing))
+      timer = setTimeout(() => run(null, next, receipt), 1000)
   } catch (e) {
+    if (current !== revision) return
     items.value = []
-    message.value = e.message
-  } finally { busy.value = false }
+    total.value = 0
+    message.value = receipt + e.message
+  } finally { if (current === revision) busy.value = false }
 }
 function upload(event) {
   const file = event.target.files[0]
   event.target.value = ''
-  if (file) run(url => uploadDocument(url, file))
+  if (file) run(url => uploadDocument(url + '?background=true', file))
 }
 function discard(item) {
   if (window.confirm('确认从当前库移除「' + item.name + '」？依赖它的旧回答也将隐藏。'))
-    run(url => remove(url + '/' + encodeURIComponent(item.id)))
+    run(url => remove(url + '/' + encodeURIComponent(item.id)), page.value)
 }
 </script>
 
@@ -59,8 +94,12 @@ function discard(item) {
       </div>
       <p role="status">{{ busy ? '处理中…' : message }}</p>
       <div v-for="item in items" :key="item.id" class="acts">
-        <span>{{ item.name }} · {{ item.chunk_count }} 个片段</span>
-        <button class="ghost" :disabled="busy" @click="discard(item)">移除</button>
+        <span>
+          {{ item.name }} · {{ labels[item.status] }}
+          <template v-if="item.status === 'ready'"> · {{ item.chunk_count }} 个片段</template>
+          <template v-if="item.error_code"> · {{ reasons[item.error_code] || item.error_code }}</template>
+        </span>
+        <button v-if="!processing(item)" class="ghost" :disabled="busy" @click="discard(item)">移除</button>
       </div>
       <div v-if="total > 10" class="acts">
         <button :disabled="busy || page === 1" @click="run(null,page-1)">上一页</button>

@@ -40,6 +40,9 @@ def run(output: Path):
                       EVALUATION_TOKEN=token, EVALUATION_KBS="fixture,hr")
     from backend.app import config
     from backend.app.main import app
+    from backend.app.ai.mock_search import CORPUS
+    from scripts.audit_export import checked_result
+    sources = {(c.kb_id, c.doc_id, c.chunk_id): c.text for c in CORPUS}
 
     rows = cases()
     if (config.GENERATION, config.DB_URL, config.RETRIEVAL_ENGINE) != (
@@ -60,7 +63,7 @@ def run(output: Path):
                     body = {"question": row["question"], "kb_id": row["kb"], "top_k": 5}
                     reply = client.post("/api/evaluation/query", json=body)
                     reply.raise_for_status()
-                    result = reply.json()
+                    result = checked_result(reply.json(), body, sources)
                     if result["search"] != mode or result["generation"] != "extract":
                         raise RuntimeError("Unexpected evaluation settings")
                     results.append({"id": row["id"], "result": result})

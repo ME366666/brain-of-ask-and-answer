@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, UploadFile
 
 from .. import config
 from ..services import library
@@ -14,8 +14,9 @@ async def local_manager(actor=Depends(manager)):
 
 
 @router.post("", status_code=202)
-async def upload(kb_id: str, file: UploadFile, actor=Depends(local_manager)):
-    return await library.upload(actor.tenant, kb_id, file)
+async def upload(kb_id: str, file: UploadFile, tasks: BackgroundTasks, background: bool = False,
+                 actor=Depends(local_manager)):
+    return await library.upload(actor, kb_id, file, tasks if background else None)
 
 
 @router.get("")
