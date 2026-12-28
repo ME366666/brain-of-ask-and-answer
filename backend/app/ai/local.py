@@ -131,6 +131,13 @@ def corroborated(hits: SearchOut | None):
 def rank_candidates(question: str, candidates: list[Chunk], *, hits: SearchOut | None = None) -> list[Chunk]:
     """按正文覆盖度重排，同分沿用 RRF。离线摘录只取最佳原文。"""
     q = normalize(question)
+    # 只对明确询问休假时长的口语表达补充假种，不改变原始问题和引用。
+    duration = re.search(r"休(?:息|假)?(?:几|多少)(?:天|日)", q)
+    if duration and not re.search("婚假|年假|育儿假|病假|产假|丧假|调休", q):
+        if re.search("结婚|领证", q):
+            q += "婚假"
+        elif re.search("孩子|小孩|子女", q) and re.search("父母|家长|夫妻", q):
+            q += "育儿假"
     keys = set(terms(q))
     process = ("年假" in q and re.search("年假申请|申请年假|提交申请|想休|想请|怎么休|如何休", q)
                and not re.search("提前|审批|几天|多少天|资格|能否|可以吗", q))
@@ -158,6 +165,14 @@ def rank_candidates(question: str, candidates: list[Chunk], *, hits: SearchOut |
         if "工龄" in q and not re.search("工龄|工作年限|累计工作", body):
             continue
         if re.search("分几次|分次|分开休", q) and not re.search("分次|分段|分开|一次性", body):
+            continue
+        if duration and "育儿假" in q:
+            age = re.search(r"([0-9]+|[一二两三四五六七八九])周?岁", q)
+            if age:
+                digits = str.maketrans("一二两三四五六七八九", "1223456789")
+                if not re.search(r"(?<![0-9])" + age[1].translate(digits) + r"周?岁", body.translate(digits)):
+                    continue
+        if duration and not re.search(r"(?:[0-9一二三四五六七八九十两]+|半)(?:个工作|工作)?[天日]", normalize(c.text)):
             continue
         overlap = keys.intersection(terms(c.text))
         if not overlap and any(k in c.title.casefold() for k in required if k.isascii()):
