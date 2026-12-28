@@ -1,73 +1,110 @@
 {
-  "request_id": "trial-001",
-  "bm25": [
+  "query": "年休假需要提前几天申请？",
+  "knowledge_base_id": "00000000-0000-4000-8000-000000000001",
+  "vector_results": [
     {
-      "tenant_id": "demo",
-      "kb_id": "hr",
-      "doc_id": "GL-HR-2024-006",
-      "chunk_id": "hr-19",
+      "knowledge_base_id": "00000000-0000-4000-8000-000000000001",
+      "document_id": "5594d093-0429-5d77-be66-749ef6bd88ff",
+      "chunk_id": "ada576d6-e31d-5c06-b502-ebb70f6b8cca",
+      "parent_id": null,
+      "chunk_type": "child",
       "title": "考勤与请假管理办法",
-      "location": "第十九条",
-      "text": "年休假原则上须提前 5 个工作日申请，避开生产高峰期与项目关键节点。同一部门同期休假人数不超过部门人数的 30%。",
+      "content": "年休假原则上须提前 5 个工作日申请，避开生产高峰期与项目关键节点。同一部门同期休假人数不超过部门人数的 30%。",
+      "chunk_index": 0,
+      "page_numbers": [],
+      "page_number": null,
+      "heading_path": [
+        "第十九条"
+      ],
+      "rank": 1,
+      "score": 1.0
+    }
+  ],
+  "bm25_results": [
+    {
+      "knowledge_base_id": "00000000-0000-4000-8000-000000000001",
+      "document_id": "5594d093-0429-5d77-be66-749ef6bd88ff",
+      "chunk_id": "ada576d6-e31d-5c06-b502-ebb70f6b8cca",
+      "parent_id": null,
+      "chunk_type": "child",
+      "title": "考勤与请假管理办法",
+      "content": "年休假原则上须提前 5 个工作日申请，避开生产高峰期与项目关键节点。同一部门同期休假人数不超过部门人数的 30%。",
+      "chunk_index": 0,
+      "page_numbers": [],
+      "page_number": null,
+      "heading_path": [
+        "第十九条"
+      ],
       "rank": 1,
       "score": 14.765053010375906
     },
     {
-      "tenant_id": "demo",
-      "kb_id": "hr",
-      "doc_id": "GL-HR-2024-006",
-      "chunk_id": "hr-8",
+      "knowledge_base_id": "00000000-0000-4000-8000-000000000001",
+      "document_id": "5594d093-0429-5d77-be66-749ef6bd88ff",
+      "chunk_id": "5da39108-5f1c-59f8-995e-f940e4146b51",
+      "parent_id": null,
+      "chunk_type": "child",
       "title": "考勤与请假管理办法",
-      "location": "第八条",
-      "text": "法定年休假\n\n员工累计工作满 1 年不满 10 年的，年休假 5 天；满 10 年不满 20 年的，年休假 10 天；满 20 年的，年休假 15 天。累计工作年限包含在其他单位的工作年限，以社保缴纳记录或离职证明为准。",
+      "content": "法定年休假\n\n员工累计工作满 1 年不满 10 年的，年休假 5 天；满 10 年不满 20 年的，年休假 10 天；满 20 年的，年休假 15 天。累计工作年限包含在其他单位的工作年限，以社保缴纳记录或离职证明为准。",
+      "chunk_index": 0,
+      "page_numbers": [],
+      "page_number": null,
+      "heading_path": [
+        "第八条"
+      ],
       "rank": 2,
       "score": 7.971539727282063
     },
     {
-      "tenant_id": "demo",
-      "kb_id": "hr",
-      "doc_id": "GL-HR-2024-006",
-      "chunk_id": "hr-17",
+      "knowledge_base_id": "00000000-0000-4000-8000-000000000001",
+      "document_id": "5594d093-0429-5d77-be66-749ef6bd88ff",
+      "chunk_id": "ed9e6aea-49ca-5d10-adb6-f710d052c1aa",
+      "parent_id": null,
+      "chunk_type": "child",
       "title": "考勤与请假管理办法",
-      "location": "第十七条",
-      "text": "所有假期均须在 OA 系统提交申请，紧急情况可先电话通知直属主管，但须在返岗后 1 个工作日内补交申请，逾期未补的按旷工处理。",
+      "content": "所有假期均须在 OA 系统提交申请，紧急情况可先电话通知直属主管，但须在返岗后 1 个工作日内补交申请，逾期未补的按旷工处理。",
+      "chunk_index": 0,
+      "page_numbers": [],
+      "page_number": null,
+      "heading_path": [
+        "第十七条"
+      ],
       "rank": 3,
       "score": 6.48299864000291
     },
     {
-      "tenant_id": "demo",
-      "kb_id": "hr",
-      "doc_id": "GL-HR-2024-001",
-      "chunk_id": "book-9",
+      "knowledge_base_id": "00000000-0000-4000-8000-000000000001",
+      "document_id": "8ef235f9-caeb-5478-a12d-faebc53d4f53",
+      "chunk_id": "796e8a41-9acb-53b1-a815-7716c985bb52",
+      "parent_id": null,
+      "chunk_type": "child",
       "title": "员工手册",
-      "location": "第九条",
-      "text": "试用期内员工离职提前 3 日以书面形式通知；正式员工离职提前 30 日以书面形式通知。",
+      "content": "试用期内员工离职提前 3 日以书面形式通知；正式员工离职提前 30 日以书面形式通知。",
+      "chunk_index": 0,
+      "page_numbers": [],
+      "page_number": null,
+      "heading_path": [
+        "第九条"
+      ],
       "rank": 4,
       "score": 4.055941852681987
     },
     {
-      "tenant_id": "demo",
-      "kb_id": "hr",
-      "doc_id": "GL-HR-2024-006",
-      "chunk_id": "hr-9",
+      "knowledge_base_id": "00000000-0000-4000-8000-000000000001",
+      "document_id": "5594d093-0429-5d77-be66-749ef6bd88ff",
+      "chunk_id": "09167b54-e590-5b0e-97cd-6f6bb6abc12f",
+      "parent_id": null,
+      "chunk_type": "child",
       "title": "考勤与请假管理办法",
-      "location": "第九条",
-      "text": "公司福利年假\n\n在本公司司龄满 1 年的，额外增加福利年假 2 天；司龄满 3 年增加 4 天；司龄满 5 年增加 6 天。福利年假与法定年休假合并使用，当年有效，不跨年结转，也不折算工资。",
+      "content": "公司福利年假\n\n在本公司司龄满 1 年的，额外增加福利年假 2 天；司龄满 3 年增加 4 天；司龄满 5 年增加 6 天。福利年假与法定年休假合并使用，当年有效，不跨年结转，也不折算工资。",
+      "chunk_index": 0,
+      "page_numbers": [],
+      "page_number": null,
+      "heading_path": [
+        "第九条"
+      ],
       "rank": 5,
       "score": 3.503214394820107
-    }
-  ],
-  "vector": [
-    {
-      "tenant_id": "demo",
-      "kb_id": "hr",
-      "doc_id": "GL-HR-2024-006",
-      "chunk_id": "hr-19",
-      "title": "考勤与请假管理办法",
-      "location": "第十九条",
-      "text": "年休假原则上须提前 5 个工作日申请，避开生产高峰期与项目关键节点。同一部门同期休假人数不超过部门人数的 30%。",
-      "rank": 1,
-      "score": 1.0
     }
   ]
 }

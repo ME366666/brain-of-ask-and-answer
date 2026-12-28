@@ -3,6 +3,7 @@ import re
 from langchain_core.runnables import RunnableLambda
 from . import deepseek
 from .schemas import Chunk
+from .validation import consistent
 
 
 def extract(evidence: list[Chunk]) -> str:
@@ -24,7 +25,7 @@ def grounded(claims: list[deepseek.Claim], evidence: list[Chunk]) -> bool:
         if re.search(r"[\[\]【】<>]", claim.answer):
             return False
         numbers = lambda s: set(re.findall(r"\d+(?:\.\d+)?%?", s))
-        if not numbers(claim.answer) <= numbers(claim.quote):
+        if not consistent(claim.answer, claim.quote) or not numbers(claim.answer) <= numbers(claim.quote):
             return False
     return True
 

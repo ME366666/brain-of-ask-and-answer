@@ -47,7 +47,7 @@ async def prepare(actor: Identity, ask: Ask):
                                        owner=actor.user_id, kb_id=ask.kb_id, title=ask.question[:40])
     recent = await Turn.filter(session_id=session.id).order_by("-id").limit(4).only("question", "result")
     previous = history_context(recent)
-    return dict(actor=actor, session_id=session.id, kb_id=session.kb_id,
+    return dict(managed_corpus=True, actor=actor, session_id=session.id, kb_id=session.kb_id,
                 request_id=uuid.uuid4().hex, question=ask.question, previous=previous,
                 rounds=0, used=0, reason="")
 

@@ -24,7 +24,10 @@ def evaluator(auth: HTTPAuthorizationCredentials | None = Depends(security)) -> 
 async def query(body: EvaluationIn, response: Response, actor: Identity = Depends(evaluator)):
     authorize(actor, body.kb_id)
     response.headers["Cache-Control"] = "no-store"
-    return await evaluate(actor, body)
+    from ..models.knowledge_base import KnowledgeBase
+    if await KnowledgeBase.filter(id=body.kb_id, tenant=actor.tenant_id, retired_at__isnull=False).exists():
+        raise HTTPException(403, "知识库已停用")
+    return await evaluate(actor, body, managed=True)
 
 
 @router.get("/requests/{request_id}", response_model=Trace)

@@ -1,4 +1,5 @@
 <script setup>
+import DocumentManager from '../components/DocumentManager.vue'
 import KnowledgeBaseManager from '../components/KnowledgeBaseManager.vue'
 import { ref, onMounted } from 'vue'
 import { get, put, remove, patch } from '../api.js'
@@ -8,12 +9,6 @@ const me = ref(null)
 const demo = token.value === DEMO.username
 const bases = ref([]), kb = ref('hr'), target = ref(''), permission = ref('read')
 const notice = ref(''), error = ref(''), busy = ref(false)
-
-// 草案里仍未实现的端点。页面只做占位，避免联调时误以为有接口。
-const pending = [
-  { api: 'POST /api/knowledge-bases/{kb_id}/documents', use: '上传文档并轮询解析状态' },
-  { api: 'PUT /api/requests/{request_id}/feedback', use: '对已完成的回答点赞或点踩' },
-]
 
 async function load() {
   try {
@@ -110,7 +105,7 @@ onMounted(load)
     <header>
       <a class="back" href="#/">← 回到问答</a>
       <h1>账号与授权</h1>
-      <p>本页对接已实现的管理接口：账号信息、内置知识库的成员授权与撤权。其余管理接口仍为草案，见页尾。</p>
+      <p>管理账号、角色和知识库授权。文档操作使用授权栏中的知识库编号。</p>
     </header>
 
     <section class="panel">
@@ -175,13 +170,7 @@ onMounted(load)
       <p class="tip">撤权后对方下一次请求即失效，已开始的流不会被主动断开；旧引用再次请求返回 404。</p>
     </section>
 
+    <DocumentManager v-if="me && !demo" :kb="kb.trim()" />
     <p role="alert" v-if="error">{{ error }}</p>
-    <section class="panel muted">
-      <h2>待后端实现的接口</h2>
-      <p class="tip">草案已定字段，但运行版契约里没有这些端点，页面不做假按钮，等 C 实现后再接。</p>
-      <ul>
-        <li v-for="p in pending" :key="p.api"><code>{{ p.api }}</code>　{{ p.use }}</li>
-      </ul>
-    </section>
   </main>
 </template>

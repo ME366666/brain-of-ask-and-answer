@@ -193,8 +193,8 @@ def rank_candidates(question: str, candidates: list[Chunk], *, hits: SearchOut |
     return [c for _, c in ranked]
 
 
-def rerank(question: str, candidates: list[Chunk], *, hits: SearchOut | None = None) -> list[Chunk]:
-    ranked = rank_candidates(question, candidates, hits=hits)
+def rerank(question: str, candidates: list[Chunk], *, hits: SearchOut | None = None, rerank_enabled=True) -> list[Chunk]:
+    ranked = rank_candidates(question, candidates, hits=hits) if rerank_enabled else candidates
     limit = 2 if config.GENERATION == "deepseek" else 1
     if hits is not None and config.RETRIEVAL_ENGINE == "bge" and config.MODE == "local":
         from . import semantic_gate, relevance, sufficiency

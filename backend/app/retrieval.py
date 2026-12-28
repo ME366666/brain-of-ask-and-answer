@@ -1,9 +1,10 @@
 """三种来源共用同一份检索契约和范围检查。"""
 import asyncio
+import httpx
 import logging
 from collections import defaultdict
 
-import httpx
+from .services.knowledge_hub import search as remote_search
 
 from . import config
 from .ai import local, mock_search
@@ -21,15 +22,6 @@ def local_search(req: SearchIn) -> SearchOut:
             raise
         logging.getLogger("uvicorn.error").error("retrieval failed: %s", type(exc).__name__)
         raise ValueError("Local semantic search unavailable") from exc
-
-
-async def remote_search(req: SearchIn) -> SearchOut:
-    async with asyncio.timeout(5), httpx.AsyncClient(timeout=4.0, trust_env=False) as client:
-        res = await client.post(config.TASK1_URL.rstrip("/") + "/v1/retrieve",
-                                headers={"Authorization": "Bearer " + config.TOKEN},
-                                json=req.model_dump())
-        res.raise_for_status()
-        return SearchOut.model_validate(res.json())
 
 
 def validate_hits(req: SearchIn, data: SearchOut) -> SearchOut:

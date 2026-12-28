@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import os
 from urllib.parse import urlsplit
@@ -11,20 +12,18 @@ load_dotenv(ROOT / ".env")
 DB_URL = os.getenv("DB_URL", "sqlite://data/qa.sqlite3")
 MODE = os.getenv("SEARCH_MODE", "local")
 TASK1_URL = os.getenv("TASK1_URL", "http://127.0.0.1:8010")
-TOKEN = os.getenv("TASK1_TOKEN", "local-adapter")
+TASK1_BASES = json.loads(os.getenv("TASK1_KB_MAP", "{}"))
 if MODE not in {"mock", "local", "http"}:
-    raise RuntimeError("SEARCH_MODE must be mock, local or http")
+    raise RuntimeError("Invalid search mode")
 if MODE == "http":
     url = urlsplit(TASK1_URL)
-    if url.hostname not in {"127.0.0.1", "localhost", "::1"} and (
-        url.scheme != "https" or TOKEN == "local-adapter" or not TOKEN
-    ):
-        raise RuntimeError("Remote adapter needs HTTPS and a separate token")
+    if url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password:
+        raise RuntimeError("Invalid Knowledge Hub URL")
 LOCAL_CORPUS = ROOT / "data" / "chunks.json"
 EVALUATION_TOKEN = os.getenv("EVALUATION_TOKEN", "").strip()
 EVALUATION_KBS = tuple(filter(None, (kb.strip() for kb in os.getenv("EVALUATION_KBS", "fixture").split(","))))
 if EVALUATION_TOKEN and (len(EVALUATION_TOKEN) < 24 or not EVALUATION_TOKEN.isascii()
-                         or EVALUATION_TOKEN in {TOKEN, os.getenv("DEEPSEEK_API_KEY")}):
+                         or EVALUATION_TOKEN in {os.getenv("DEEPSEEK_API_KEY")}):
     raise RuntimeError("Use a separate evaluation token of at least 24 ASCII characters")
 MAX_ROUNDS = 3
 

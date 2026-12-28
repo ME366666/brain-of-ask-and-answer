@@ -75,5 +75,7 @@ def resolve(question: str, previous: str) -> str:
 def history_context(turns):
     previous = ""
     for turn in reversed(turns):
+        if turn.result["status"] == "interrupted":
+            continue
         previous = resolve(turn.question, previous) if turn.result["status"] == "answered" else ""
     return previous

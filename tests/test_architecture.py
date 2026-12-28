@@ -1,3 +1,4 @@
+from uuid import uuid5, NAMESPACE_URL
 import json
 from secrets import token_urlsafe
 
@@ -42,7 +43,7 @@ def test_mock_independent_of_custom_corpus(client, monkeypatch):
     assert chat(client)["citations"][0]["chunk_id"] == "hr-19"
 
 
-@pytest.mark.parametrize("fault", ["none", "request_id", "duplicate", "inconsistent", "timeout", "503"])
+@pytest.mark.parametrize("fault", ["none", "query", "duplicate", "inconsistent", "timeout", "503"])
 def test_real_adapter_boundary(client, monkeypatch, fault):
     monkeypatch.setattr(config, "MODE", "http")
 
@@ -50,21 +51,18 @@ def test_real_adapter_boundary(client, monkeypatch, fault):
         if fault == "timeout":
             raise httpx.ReadTimeout("test")
         data = json.loads((config.ROOT/"contracts/task1.response.json").read_text(encoding="utf8"))
-        if fault != "request_id":
-            data["request_id"] = kwargs["json"]["request_id"]
-        for h in data["vector"] + data["bm25"]:
-            h["chunk_id"] = "new-" + h["chunk_id"]
+        data["query"] = kwargs["params"]["query"] if fault != "query" else "wrong"
         if fault == "duplicate":
-            data["vector"].append(data["vector"][0])
+            data["vector_results"].append(data["vector_results"][0])
         if fault == "inconsistent":
-            data["vector"][0]["text"] = "另一份原文"
+            data["vector_results"][0]["content"] = "另一份原文"
         return httpx.Response(503 if fault == "503" else 200, json=data,
                               request=httpx.Request("POST", url))
 
     monkeypatch.setattr(httpx.AsyncClient, "post", remote)
     result = chat(client)
     if fault == "none":
-        assert result["citations"][0]["chunk_id"] == "new-hr-19"
+        assert result["citations"][0]["chunk_id"] == str(uuid5(NAMESPACE_URL, "hr-19"))
     else:
         assert result["status"] == ("timeout" if fault == "timeout" else "unavailable")
         assert not result["citations"] and result["rounds"] == 1
