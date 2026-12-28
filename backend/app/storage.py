@@ -36,6 +36,27 @@ async def load_session(actor: Identity, sid: str):
         raise HTTPException(404, "会话不存在或已无权限")
     return session
 
+async def recent_context(sid: str) -> str:
+    """中断记录保留在时间线，但不占用四轮追问窗口。"""
+    recent = []
+    query = Turn.filter(session_id=sid)
+    while len(recent) < 4:
+        batch = await query.order_by("-id").limit(8).only("id", "question", "result")
+        for turn in batch:
+            status = turn.result["status"]
+            if status == "interrupted":
+                continue
+            if status != "answered":
+                return history_context(recent)
+            recent.append(turn)
+            if len(recent) == 4:
+                break
+        if len(batch) < 8:
+            break
+        query = Turn.filter(session_id=sid, id__lt=batch[-1].id)
+    return history_context(recent)
+
+
 async def prepare(actor: Identity, ask: Ask):
     authorize(actor, ask.kb_id)
     if ask.session_id:
@@ -45,8 +66,7 @@ async def prepare(actor: Identity, ask: Ask):
     else:
         session = await Session.create(id=uuid.uuid4().hex, tenant=actor.tenant_id,
                                        owner=actor.user_id, kb_id=ask.kb_id, title=ask.question[:40])
-    recent = await Turn.filter(session_id=session.id).order_by("-id").limit(4).only("question", "result")
-    previous = history_context(recent)
+    previous = await recent_context(session.id)
     return dict(managed_corpus=True, actor=actor, session_id=session.id, kb_id=session.kb_id,
                 request_id=uuid.uuid4().hex, question=ask.question, previous=previous,
                 rounds=0, used=0, reason="")
