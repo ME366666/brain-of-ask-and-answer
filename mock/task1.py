@@ -3,7 +3,7 @@ from uuid import UUID, uuid5, NAMESPACE_URL
 
 from fastapi import FastAPI, HTTPException, Query
 
-from backend.app.ai.mock_search import local_search
+from backend.app.ai.mock_search import local_search, CORPUS
 from backend.app.schemas import SearchIn
 from backend.app.services.knowledge_hub import Response
 
@@ -33,10 +33,34 @@ def search(query: str, knowledge_base_id: UUID = UUID(KB), top_k: int = Query(5,
 
     def child(c):
         return dict(knowledge_base_id=KB, document_id=str(uuid5(NAMESPACE_URL, c.doc_id)),
-                    chunk_id=str(uuid5(NAMESPACE_URL, c.chunk_id)), parent_id=None,
+                    chunk_id=str(uuid5(NAMESPACE_URL, c.chunk_id)), parent_id=str(uuid5(NAMESPACE_URL, "parent:" + c.chunk_id)),
                     chunk_type="child", title=c.title, content=c.text, chunk_index=0,
                     page_numbers=[], page_number=None, heading_path=[c.location],
                     rank=c.rank, score=c.score)
 
     return dict(query=query.strip(), knowledge_base_id=KB, vector_results=list(map(child, data.vector)),
                 bm25_results=list(map(child, data.bm25)))
+
+
+@app.get("/knowledge/chunks/{chunk_id}")
+def fragment(chunk_id: UUID):
+    for c in CORPUS:
+        if (c.tenant_id, c.kb_id) != ("demo", "hr"):
+            continue
+        child = uuid5(NAMESPACE_URL, c.chunk_id)
+        parent = uuid5(NAMESPACE_URL, "parent:" + c.chunk_id)
+        if chunk_id in (child, parent):
+            return dict(chunk_id=str(chunk_id), document_id=str(uuid5(NAMESPACE_URL, c.doc_id)),
+                        knowledge_base_id=KB, chunk_type="child" if chunk_id == child else "parent",
+                        parent_id=str(parent) if chunk_id == child else None, title=c.title,
+                        content=c.text, chunk_index=0, heading_path=[c.location])
+    raise HTTPException(404)
+
+
+@app.get("/knowledge/documents/{document_id}")
+def document(document_id: UUID):
+    for c in CORPUS:
+        if (c.tenant_id, c.kb_id) == ("demo", "hr") and uuid5(NAMESPACE_URL, c.doc_id) == document_id:
+            return dict(id=str(document_id), knowledge_base_id=KB, title=c.title, status="completed",
+                        version=1, updated_at="2026-12-01T00:00:00Z")
+    raise HTTPException(404)
