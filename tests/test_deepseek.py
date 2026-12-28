@@ -140,3 +140,20 @@ def test_audit_outage_hides_draft(client, provider):
     data = stream(client)
     assert data[-1][1]["status"] == "unavailable"
     assert CLAIM["answer"] not in str(data)
+
+
+@pytest.mark.parametrize("total,completion", [(8192, 20), (700, 513)])
+def test_budget_stops_before_audit_and_logs_terminal_status(client, provider, total, completion):
+    calls, replies = provider
+    replies.append(httpx.Response(200, json={
+        "usage": {"total_tokens": total, "completion_tokens": completion},
+        "choices": [{"message": {"content": json.dumps(GOOD)}, "finish_reason": "stop"}],
+    }))
+    events = stream(client)
+    result = events[-1][1]
+    assert len(calls) == 1
+    assert result["status"] == "budget" and result["citations"] == []
+    assert not any(kind == "delta" for kind, _ in events)
+    trace = client.get("/api/requests/" + result["request_id"]).json()
+    assert trace["status"] == "budget"
+    assert CLAIM["answer"] not in str(events) + str(trace)
