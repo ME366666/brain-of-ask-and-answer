@@ -26,6 +26,8 @@ if EVALUATION_TOKEN and (len(EVALUATION_TOKEN) < 24 or not EVALUATION_TOKEN.isas
                          or EVALUATION_TOKEN in {os.getenv("DEEPSEEK_API_KEY")}):
     raise RuntimeError("Use a separate evaluation token of at least 24 ASCII characters")
 MAX_ROUNDS = 3
+AGENTIC = os.getenv("QA_AGENTIC", "off") == "on"
+MAX_CALLS = 6
 
 GENERATION = os.getenv("GENERATION_MODE", "auto")
 if GENERATION not in {"auto", "extract", "deepseek"}:

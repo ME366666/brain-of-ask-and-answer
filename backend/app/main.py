@@ -30,7 +30,7 @@ async def lifespan(app):
     finally:
         await Tortoise.close_connections()
 
-app = FastAPI(title="问答大脑 · T7-2", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="问答大脑 · T7-2", version="1.2.0", lifespan=lifespan)
 app.include_router(router)
 app.include_router(auth_router)
 app.include_router(members_router)
@@ -51,7 +51,7 @@ async def validation_error(request, exc):
 @app.get("/api/health")
 async def health():
     review = config.MODE == "local" and config.RETRIEVAL_ENGINE == "bge" and semantic_gate.enabled()
-    return {"ok": True, "search": config.MODE, "auth": "demo" if accounts.ALLOW_DEMO else "jwt",
+    return {"ok": True, "version": app.version, "agentic": config.AGENTIC, "search": config.MODE, "auth": "demo" if accounts.ALLOW_DEMO else "jwt",
             "entity_review": "ner_nli" if review else "rules",
             "evidence_calibration": review and config.EVIDENCE_CALIBRATION,
             "answerability_review": review and config.ANSWERABILITY_REVIEW,

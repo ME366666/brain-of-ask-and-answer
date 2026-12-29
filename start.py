@@ -19,6 +19,10 @@ parser.add_argument("--setup", action="store_true")
 parser.add_argument("--no-browser", action="store_true")
 parser.add_argument("--port", type=int, default=8000)
 args = parser.parse_args()
+if args.test:
+    os.environ["QA_AGENTIC"] = "off"
+else:
+    os.environ.setdefault("QA_AGENTIC", "on")
 if sys.version_info[:2] != (3, 11):
     raise SystemExit("Please install 64-bit Python 3.11 and use py -3.11 start.py")
 exe = ROOT / ".venv" / ("Scripts/python.exe" if os.name=="nt" else "bin/python")
@@ -33,7 +37,7 @@ subprocess.run(pip+["-q"],check=True)
 if args.setup:
     raise SystemExit(0)
 if args.test:
-    raise SystemExit(subprocess.call(cmd+["pytest", "-q"]))
+    raise SystemExit(subprocess.call(cmd+["pytest", "tests", "-q"]))
 url = f"http://127.0.0.1:{args.port}"
 def open_when_ready():
     for _ in range(60):

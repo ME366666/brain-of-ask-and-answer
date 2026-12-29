@@ -143,6 +143,12 @@ def compile_graph():
 workflow = compile_graph()
 
 async def events(initial: QAState, record=None):
+    # The diagnostic evaluation contract expects legacy Attempt records.
+    if config.AGENTIC and not getattr(record, "evaluation", False):
+        from .agent import execute
+        async for event in execute(initial, record):
+            yield event
+        return
     started = perf_counter()
     trace = []
     state = dict(initial)

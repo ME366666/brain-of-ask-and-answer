@@ -73,3 +73,17 @@ def rerank(query: str, hits: SearchOut) -> list[Chunk]:
         topic = mock_search.intent(query)
         return [c for c in candidates if topic and mock_search.INDEX.get(c.chunk_id) == topic][:2]
     return local.rerank(query, candidates, hits=hits)
+
+
+def fused(channels):
+    """同一轮所有预定检索表达的双路排名统一参与 RRF，保留唯一的原文。"""
+    scores, chunks = defaultdict(float), {}
+    for hits in channels:
+        for ranking in (hits.bm25, hits.vector):
+            for h in ranking:
+                key = (h.doc_id, h.chunk_id)
+                c = Chunk(**h.model_dump(exclude={"score", "rank"}))
+                if chunks.setdefault(key, c) != c:
+                    raise ValueError("inconsistent source")
+                scores[key] += 1 / (60 + h.rank)
+    return [chunks[k] for k in sorted(chunks, key=lambda k: -scores[k])]

@@ -17,9 +17,17 @@ const feed = ref(), side = ref(false), health = ref(null)
 
 const ready = computed(() => bases.value.length > 0)
 const samples = computed(() => kb.value === 'hr' ? [
-  '年休假需要提前几天申请？','请两天假需要谁审批？','漏打卡怎么补卡？','研发岗位试用期工资是多少？'
+  '年休假需要提前几天申请？','请两天假需要谁审批？','漏打卡怎么补卡？','研发岗位试用期工资是多少？', ...(health.value?.agentic ? ['婚假有多少天？研发岗位试用期工资是多少？','病假需要哪些材料？申请病假要提前几天？'] : [])
 ] : kb.value==='fixture' ? ['试用期员工如何申请年假？','年休假要提前几天申请？'] : [])
-const steps = {rewrite:'理解问题',retrieve:'检索资料',rerank:'筛选条款',generate:'整理答复',verify:'核对原文',fallback:'检查可答范围'}
+const usage = ref(null)
+const stats = ref()
+async function showUsage() {
+  usage.value = null
+  stats.value.showModal()
+  try { usage.value = await get('agent/usage') }
+  catch(e) { stats.value?.close(); await handleError(e) }
+}
+const steps = {plan:'规划任务',assess:'判断证据',rewrite:'理解问题',retrieve:'检索资料',rerank:'筛选条款',generate:'整理答复',verify:'核对原文',fallback:'检查可答范围'}
 const scroll = () => nextTick(() => { if (feed.value) feed.value.scrollTop = feed.value.scrollHeight })
 
 async function allSessions() {
@@ -73,7 +81,12 @@ async function submit(q) {
   try {
     await ask({kb_id:kb.value, question, session_id:sid.value}, (kind, payload) => {
       if (rows.value.at(-1) !== turn) return
-      if (kind==='progress') { turn.progress=steps[payload.node] || '处理中'; sid.value=payload.session_id; remember() }
+      if (kind==='progress') {
+        if (payload.detail) (turn.live ??= []).push(payload)
+        turn.progress=steps[payload.node] || '处理中'
+        sid.value=payload.session_id
+        remember()
+      }
       if (kind==='delta') { turn.progress=''; turn.result.answer+=payload.text }
       if (kind==='done') { turn.result=payload; sid.value=payload.session_id; turn.progress=''; remember() }
       scroll()
@@ -210,7 +223,18 @@ onUnmounted(() => {
     </aside>
     <button class="veil" v-if="side" aria-label="关闭会话列表" @click="side=false"></button>
     <main>
-      <PassageDialog ref="dialog" :key="kb"/>
+      <dialog class="agent-stats" ref="stats" aria-label="模型用量">
+        <h3>我的模型用量</h3>
+        <p>当前可访问会话中最近 100 条问答，仅统计 V1.2 已保存记录。</p>
+        <dl v-if="usage">
+          <div v-for="(item,k) in {'questions':'问答次数','calls':'DeepSeek 请求','tokens':'已结算 Token','avg_ms':'平均耗时（毫秒）','failures':'服务或预算异常'}" :key="k">
+            <dt>{{item}}</dt><dd>{{usage[k]}}</dd>
+          </div>
+        </dl>
+        <p v-else>正在统计…</p>
+        <button @click="stats.close()">关闭</button>
+      </dialog>
+      <PassageDialog ref="dialog"  :key="kb"/>
       <header>
         <button class="menu" @click="side=true" aria-label="打开会话列表">☰</button>
         <select v-if="ready" v-model="kb" :disabled="busy" @change="reset" aria-label="选择知识库">
@@ -218,12 +242,14 @@ onUnmounted(() => {
         </select>
         <span v-else>未获授权知识库</span>
         <span class="state">{{health ? (health.search==='http' ? '接口联调' : health.search==='mock' ? '固定样本' : '本地检索') : '连接中'}} · {{health?.generation==='deepseek' ? 'DeepSeek Flash' : '原文摘录'}}</span>
+        <button class="usage-btn" v-if="health?.agentic" @click="showUsage">用量</button>
         <button class="act" :disabled="busy" @click="emit('admin',kb)">账号</button>
         <button class="act" @click="emit('logout')">退出</button>
       </header>
       <section ref="feed">
         <div class="welcome" v-if="!rows.length">
           <div class="mark">§</div>
+          <div class="agent-label" v-if="health?.agentic">V1.2 · Agentic RAG</div>
           <h1>想查哪条制度？</h1>
           <p v-if="!ready">当前账号还没有知识库权限，先到「账号与授权」查看自己的授权状态，或请管理员授权后再提问。</p>
           <button v-if="!ready" class="link" @click="loadAccess()">刷新权限</button>
@@ -236,7 +262,20 @@ onUnmounted(() => {
         </div>
         <article v-for="(turn,i) in rows" :key="turn.result.request_id || i">
           <div class="question">{{turn.question}}</div>
-          <h3>问答大脑 <small role="status">{{turn.progress || labels[turn.result.status]}}</small></h3>
+          <h3>问答大脑 <small role="status">{{turn.progress || (turn.result.agent?.outcome==='clarify' ? '需要澄清' : turn.result.agent?.outcome==='partial' ? '部分回答' : labels[turn.result.status])}}</small></h3>
+          <details class="agent-log" v-if="turn.result.agent || turn.live?.length" :open="!!turn.progress">
+            <summary>智能体执行过程
+              <small v-if="turn.result.agent">{{turn.result.rounds}} 轮检索 · {{turn.result.citations.length}} 处引用 · {{(turn.result.agent.elapsed_ms/1000).toFixed(2)}} 秒</small>
+            </summary>
+            <ol>
+              <li v-for="(s,n) in turn.result.agent?.steps || turn.live" :key="n">
+                <b>{{steps[s.node] || s.node}}</b>
+                <small>{{s.round ? '第 '+s.round+' 轮 · ' : ''}}{{s.ms}} ms</small>
+                <div>{{s.detail}}</div>
+              </li>
+            </ol>
+            <small v-if="turn.result.agent">{{turn.result.agent.mode==='deepseek' ? 'DeepSeek · '+turn.result.agent.calls+' 次调用 · '+turn.result.agent.tokens+' Token' : '本地离线模式'}} · {{turn.result.request_id}}</small>
+          </details>
           <div class="answer"><template v-for="(part,n) in parts(turn.result)" :key="n"><button
             v-if="part.index!=null" class="link ref-link" :aria-label="'定位引用 '+part.text"
             @click="source(turn,part.index,true)">{{part.text}}</button><template v-else>{{part.text}}</template></template></div>
@@ -258,7 +297,7 @@ onUnmounted(() => {
               <button :disabled="!turn.rating || turn.saving">保存</button>
             </form>
           </div>
-          <details v-if="turn.result.trace"><summary>查看处理记录</summary>
+          <details v-if="turn.result.trace && !turn.result.agent"><summary>查看处理记录</summary>
             <p>{{turn.result.trace.map(n=>steps[n]).join(' → ')}}</p>
             请求编号　{{turn.result.request_id}}
           </details>
@@ -275,3 +314,21 @@ onUnmounted(() => {
     </main>
   </div>
 </template>
+
+<style scoped>
+.usage-btn {font-size:14px;color:#156459;background:transparent;border:none;cursor:pointer;white-space:nowrap}
+.agent-label {color:#126858;font-weight:600;letter-spacing:.08em;margin-top:16px}
+.agent-log {padding:12px 16px;margin:10px 0 18px;background:#f3f8f7;border:1px solid #d5e7e3;border-radius:12px;font-size:14px;color:#214942;overflow-wrap:anywhere}
+.agent-log summary {cursor:pointer;font-weight:600;line-height:1.8}
+.agent-log small {color:#506966;font-weight:400;margin-left:.5em}
+.agent-log ol {list-style:none;padding:0 0 0 6px;margin:14px 0}
+.agent-log li {position:relative;padding:0 0 15px 18px;border-left:1px solid #a9ccc5;line-height:1.65}
+.agent-log li:last-child {padding-bottom:0;border-color:transparent}
+.agent-log li::before {position:absolute;content:'';width:9px;height:9px;border-radius:50%;background:#087663;left:-5px;top:6px}
+.agent-log li div {font-size:13px;color:#47635e}
+.agent-stats {width:min(410px,90vw);border:1px solid #dde7e6;border-radius:16px;padding:22px;color:#183c39}
+.agent-stats::backdrop {background:#162c3b55}
+.agent-stats dl div {display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #e1ecea}
+.agent-stats dd {font-weight:700}
+.agent-stats button {padding:8px 18px;border-radius:8px;color:white;background:#116858}
+</style>

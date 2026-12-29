@@ -1,0 +1,81 @@
+﻿id,category,question,expected,actual,sources,rounds,elapsed_ms,passed
+E01,原题,年休假需要提前几天申请？,answered,answered,hr-19,1,23,1
+E02,原题,请两天假需要谁审批？,answered,answered,hr-18,1,9,1
+E03,原题,福利年假可以跨年吗？,answered,answered,hr-9,1,10,1
+E04,原题,研发岗位试用期工资是多少？,answered,answered,book-7,1,10,1
+E05,原题,试用期员工离职要提前几天？,answered,answered,book-9,1,10,1
+E06,原题,请年休假要走什么流程？,answered,answered,hr-17,1,11,1
+E07,原题,漏打卡怎么补卡？,answered,answered,hr-2,1,7,1
+E08,原题,婚假有多少天？,answered,answered,hr-12,1,8,1
+E09,原题,育儿假有几天？,answered,answered,hr-14,1,8,1
+E10,原题,病假需要哪些材料？,answered,answered,hr-10,1,8,1
+E11,原题,法定年休假有几天？,answered,answered,hr-8,1,8,1
+E12,原题,请假页面是什么颜色？,refused,refused,,3,11,1
+E13,原题,试用期员工如何申请年假？,answered,answered,sample-1,1,6,1
+E14,原题,年假提前几天申请？,refused,refused,,3,10,1
+E15,原题,忘了打卡，还能补签吗,answered,answered,hr-2,1,7,1
+E16,原题,考勤漏签后该找谁处理,answered,answered,hr-2,1,9,1
+E17,原题,结婚能休息多少日,answered,answered,hr-12,1,10,1
+E18,原题,结婚能带薪休息多少日,refused,refused,,3,16,1
+E19,原题,领证后多久要把婚假休完,answered,answered,hr-12,1,8,1
+E20,原题,小孩还没满三岁父母每年能休多少天,answered,answered,hr-14,1,9,1
+E21,原题,生病请假得交什么凭证,answered,answered,hr-10,1,7,1
+E22,原题,看病后要提供哪些医院证明,answered,answered,hr-10,1,8,1
+E23,原题,公司额外给的假今年没休完明年还能用吗,answered,answered,hr-9,1,7,1
+E24,原题,工龄满二十年能休几天年假,answered,answered,hr-8,1,8,1
+E25,原题,休年假要预留几个工作日,answered,answered,hr-19,1,7,1
+E26,原题,怎样在系统里发起休假申请,answered,answered,hr-17,1,6,1
+E27,原题,请假三天谁来批,answered,answered,hr-18,1,7,1
+E28,原题,没转正就辞职需提前多久说,answered,answered,book-9,1,7,1
+E29,原题,正式员工辞职要提前多久通知,answered,answered,book-9,1,8,1
+E30,原题,研发岗还没转正能拿几成薪水,answered,answered,book-7,1,8,1
+E31,原题,试用期间的薪酬按什么比例发放,answered,answered,book-7,1,10,1
+E32,原题,年假能否兑换购物券,refused,refused,,3,13,1
+E33,原题,试用期员工有餐补吗,refused,refused,,3,11,1
+E34,原题,请假系统登录密码是什么,refused,refused,,3,11,1
+E35,原题,婚假期间能报销机票吗,refused,refused,,3,10,1
+E36,原题,年假最多可以分几次休,refused,refused,,3,10,1
+E37,原题,申请病假要提前几天,refused,refused,,3,11,1
+E38,原题,陪产假有多少天,refused,refused,,3,10,1
+E39,原题,员工生日能休假吗,refused,refused,,3,10,1
+E40,原题,当月第 4 次漏打卡怎么处理？,answered,answered,hr-2,1,7,1
+E41,原题,法定年休假累计工作年限如何证明？,answered,answered,hr-8,1,6,1
+E42,原题,在公司满三年额外增加多少天福利年假？,answered,answered,hr-9,1,7,1
+E43,原题,连续病假超过 15 天，返岗需要什么证明？,answered,answered,hr-10,1,7,1
+E44,原题,婚假是否包含双休日和法定节假日？,answered,answered,hr-12,1,6,1
+E45,原题,育儿假期间工资如何发放？,answered,answered,hr-14,1,6,1
+E46,原题,紧急情况请假返岗后多久要补交申请？,answered,answered,hr-17,1,7,1
+E47,原题,请假 12 天由谁审批？,answered,answered,hr-18,1,7,1
+E48,原题,同一部门同期休假人数上限是多少？,answered,answered,hr-19,1,9,1
+E49,原题,试用期工资最低保障是什么？,answered,answered,book-7,1,8,1
+E50,原题,研发岗位试用期工资是多少？,refused,refused,,3,10,1
+A01,复合,婚假有多少天？育儿假有几天？,answered,answered,hr-12 hr-14,1,8,1
+A02,复合,请两天假需要谁审批？年休假需要提前几天申请？,answered,answered,hr-18 hr-19,1,8,1
+A03,复合,福利年假可以跨年吗？法定年休假有几天？,answered,answered,hr-9 hr-8,1,8,1
+A04,复合,病假需要哪些材料；婚假有多少天,answered,answered,hr-10 hr-12,1,8,1
+A05,复合,请年休假要走什么流程？年休假需要提前几天申请？,answered,answered,hr-17 hr-19,1,10,1
+A06,复合,请两天假需要谁审批？婚假有多少天？病假需要哪些材料？,answered,answered,hr-18 hr-12 hr-10,1,10,1
+A07,多文档,婚假有多少天？研发岗位试用期工资是多少？,answered,answered,hr-12 book-7,1,8,1
+A08,多文档,试用期员工离职要提前几天？病假需要哪些材料？,answered,answered,book-9 hr-10,1,9,1
+A09,多文档,正式员工辞职要提前多久通知？育儿假有几天？,answered,answered,book-9 hr-14,1,8,1
+A10,多文档,漏打卡怎么补卡？研发岗位试用期工资是多少？,answered,answered,hr-2 book-7,1,8,1
+A11,多文档,年休假需要提前几天申请？试用期员工离职要提前几天？,answered,answered,hr-19 book-9,1,8,1
+A12,补查,婚假有多少天？年假能否兑换购物券？,partial,partial,hr-12,3,14,1
+A13,补查,病假需要哪些材料？申请病假要提前几天？,partial,partial,hr-10,3,14,1
+A14,补查,试用期员工有餐补吗？育儿假有几天？,partial,partial,hr-14,3,16,1
+A15,补查,请假页面是什么颜色？请两天假需要谁审批？,partial,partial,hr-18,3,14,1
+A16,补查,研发岗位试用期工资是多少？年假最多可以分几次休？,partial,partial,book-7,3,18,1
+A17,上下文,那需要提前几天？,answered,answered,hr-19,1,9,1
+A18,上下文,那正式员工呢？,answered,answered,book-9,1,11,1
+A19,上下文,那试用期员工呢？,answered,answered,book-9,1,11,1
+A20,上下文,那多少天？,answered,answered,hr-12,1,8,1
+A21,上下文,需要哪些材料？,answered,answered,hr-10,1,9,1
+A22,澄清,那提前多久？,clarify,clarify,,0,1,1
+A23,澄清,谁审批？,clarify,clarify,,0,1,1
+A24,澄清,这个要怎么办理？,clarify,clarify,,0,3,1
+A25,冲突,年休假需要提前几天申请？,conflict,conflict,,2,25,1
+A26,冲突,婚假有多少天？,conflict,conflict,,2,21,1
+A27,冲突,育儿假有几天？,conflict,conflict,,2,20,1
+A28,拒答,请假系统登录密码是什么？,refused,refused,,3,14,1
+A29,拒答,员工生日能休假吗？,refused,refused,,3,13,1
+A30,拒答,婚假期间能报销机票吗？,refused,refused,,3,12,1

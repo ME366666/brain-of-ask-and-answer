@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-os.environ.update(DB_URL="sqlite://:memory:", QA_ALLOW_DEMO="1", SEARCH_MODE="local",
+os.environ.update(DB_URL="sqlite://:memory:", QA_ALLOW_DEMO="1", QA_AGENTIC="on", SEARCH_MODE="local",
                   GENERATION_MODE="extract", RETRIEVAL_ENGINE="baseline")
 from fastapi.testclient import TestClient
 from backend.app.main import app

@@ -40,6 +40,19 @@ async def feedback(request_id: str, body: Rating, actor: Identity = Depends(curr
     return body
 
 
+@router.get("/api/agent/usage")
+async def usage(actor: Identity = Depends(current)):
+    # Scope is identical to the session list. Only return aggregates.
+    turns = await storage.Turn.filter(
+        session__tenant=actor.tenant_id, session__owner=actor.user_id,
+        session__kb_id__in=actor.kb_ids).order_by("-id").limit(100).values_list("result", flat=True)
+    rows = [t["agent"] for t in turns if t.get("agent")]
+    return dict(questions=len(rows), calls=sum(r["calls"] for r in rows),
+                tokens=sum(r["tokens"] for r in rows),
+                failures=sum(r["outcome"] in ("timeout", "unavailable", "budget") for r in rows),
+                avg_ms=round(sum(r["elapsed_ms"] for r in rows) / max(1, len(rows))))
+
+
 @router.get("/api/sessions")
 async def sessions(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
                    actor: Identity = Depends(current)):

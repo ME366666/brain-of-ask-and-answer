@@ -1,6 +1,6 @@
-问答大脑 T7-2 团队开工说明
+问答大脑 V1.2 · Windows x64
 
-1. 使用 64 位 Python 3.11。GitHub 首次安装需要联网获取依赖，已配套完整 wheelhouse 的分发包可离线安装。
-2. 先读 README.md。只想离线验证时，在 PowerShell 中设置 $env:GENERATION_MODE='extract'，执行 py -3.11 start.py。直接双击 start.cmd 时，已有的模型凭据会启用联网生成。
-3. 代码协作见 CONTRIBUTING.md。无需等待 A 创建分支。职责和三轮交付见 docs/首轮看板.md。
-4. 不需要任务一或任务三在线。本地令牌仅供脱敏样本使用，真实凭据不得提交。
+优先双击 启动-离线模式.cmd，浏览器打开后选择“用演示身份浏览”。
+使用已配置的个人模型凭据时，双击 启动-DeepSeek.cmd。问题和证据片段将发送给 DeepSeek，可能产生费用。
+二者默认监听 http://127.0.0.1:8102 。切换前在命令窗口按 Ctrl+C。
+完整解压 ZIP 后使用。功能示例、配置说明和测试记录见 README.md 及 docs/V1.2-Agentic.md。

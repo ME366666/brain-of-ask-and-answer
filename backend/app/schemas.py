@@ -44,7 +44,24 @@ class SearchOut(DTO):
 Status = Literal["answered", "refused", "timeout", "unavailable", "budget"]
 
 
+class Step(DTO):
+    node: str
+    round: int
+    ms: int
+    detail: str
+
+
+class AgentReport(DTO):
+    steps: list[Step]
+    calls: int
+    tokens: int
+    elapsed_ms: int
+    mode: str
+    outcome: str
+
+
 class Result(DTO):
+    agent: AgentReport | None = None
     request_id: str
     session_id: str
     status: Status

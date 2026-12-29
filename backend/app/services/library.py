@@ -127,7 +127,7 @@ async def discard(tenant, kb, key):
 
 def redacted(result, hidden):
     if any(c["doc_id"] in hidden for c in result["citations"]):
-        return {**result, "status": "refused", "answer": "引用资料已移除，原回答不可见。", "citations": []}
+        return {**result, "agent": None, "status": "refused", "answer": "引用资料已移除，原回答不可见。", "citations": []}
     return result
 
 

@@ -38,7 +38,7 @@ class Run:
     def finish(self, result: Result, state: QAState, latency_ms: int):
         online = config.GENERATION == "deepseek"
         self.summary = Trace(
-            request_id=result.request_id, trace=result.trace, retries=result.rounds - 1,
+            request_id=result.request_id, trace=result.trace, retries=max(0, result.rounds - 1),
             status=result.status, cause=state.get("failure") or result.status,
             latency_ms=latency_ms, search=config.MODE, generation=config.GENERATION,
             model=config.MODEL if online else None, token_usage=state["used"] if online else None,

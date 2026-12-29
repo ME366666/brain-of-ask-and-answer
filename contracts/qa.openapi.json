@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "问答大脑 · T7-2",
-    "version": "0.2.0"
+    "version": "1.2.0"
   },
   "paths": {
     "/api/evaluation/query": {
@@ -705,6 +705,27 @@
         }
       }
     },
+    "/api/agent/usage": {
+      "get": {
+        "summary": "Usage",
+        "operationId": "usage_api_agent_usage_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/sessions": {
       "get": {
         "summary": "Sessions",
@@ -1220,6 +1241,48 @@
   },
   "components": {
     "schemas": {
+      "AgentReport": {
+        "properties": {
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens"
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "title": "Elapsed Ms"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode"
+          },
+          "outcome": {
+            "type": "string",
+            "title": "Outcome"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "steps",
+          "calls",
+          "tokens",
+          "elapsed_ms",
+          "mode",
+          "outcome"
+        ],
+        "title": "AgentReport"
+      },
       "Ask": {
         "properties": {
           "kb_id": {
@@ -1890,6 +1953,16 @@
       },
       "Result": {
         "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "request_id": {
             "type": "string",
             "title": "Request Id"
@@ -1962,6 +2035,35 @@
           "role"
         ],
         "title": "RoleChange"
+      },
+      "Step": {
+        "properties": {
+          "node": {
+            "type": "string",
+            "title": "Node"
+          },
+          "round": {
+            "type": "integer",
+            "title": "Round"
+          },
+          "ms": {
+            "type": "integer",
+            "title": "Ms"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "node",
+          "round",
+          "ms",
+          "detail"
+        ],
+        "title": "Step"
       },
       "Token": {
         "properties": {
