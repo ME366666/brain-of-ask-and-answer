@@ -24,13 +24,14 @@ def main():
     kb = "207"
     with TestClient(app) as c:
         created = c.post("/api/auth/register", json=account)
-        assert created.status_code == 201, created.text
-        uid = created.json()["id"]
-        assert c.post("/api/auth/register", json=account).status_code == 409
-        token = c.post("/api/auth/login", json=account).json()["access_token"]
-        c.headers["Authorization"] = "Bearer " + token
+        assert created.json()["code"] == "200", created.text
+        uid = created.json()["data"]["id"]
+        assert c.post("/api/auth/register", json=account).json()["code"] == "409"
+        login = c.post("/api/auth/login", json=account).json()["data"]
+        assert login["expires_in"] == 86400 and login["user"]["role"] == "USER"
+        c.headers["token"] = login["access_token"]
         ask = {"kb_id": kb, "question": "年假提前几天申请？"}
-        assert c.post("/api/chat", json=ask).status_code == 403
+        assert c.post("/api/chat", json=ask).json()["code"] == "403"
 
         async def grant():
             await Membership.create(account_id=uid, tenant="demo", kb_id=kb, permission="read")
@@ -46,13 +47,14 @@ def main():
         c.portal.call(grant)
         reply = c.post("/api/chat", json=ask)
         assert reply.status_code == 200, reply.text[:200]
-        result = reply.json()
+        assert reply.json()["code"] == "200", reply.text[:140]
+        result = reply.json()["data"]
         print(result["status"], result["trace"])
         assert result["status"] == "answered" and result["citations"]
         rid = result["request_id"]
         for rating in ("up", "down"):
-            assert c.put(f"/api/requests/{rid}/feedback", json={"rating": rating}).status_code == 200
-        assert c.get(f"/api/citations/{rid}/1?context=true").status_code == 200
+            assert c.put(f"/api/requests/{rid}/feedback", json={"rating": rating}).json()["code"] == "200"
+        assert c.get(f"/api/citations/{rid}/1?context=true").json()["code"] == "200"
         audit = c.portal.call(course.rows,
             "SELECT s.message_count,r.total_step,(SELECT count(*) FROM agent_step WHERE run_id=r.id) steps,"
             "(SELECT count(*) FROM message_reference WHERE message_id=m.id) refs,"
@@ -63,8 +65,25 @@ def main():
         assert audit[0]["message_count"] == 2 and audit[0]["votes"] == 1
         assert audit[0]["steps"] == audit[0]["total_step"] == len(result["trace"])
         assert audit[0]["refs"] == len(result["citations"])
-        assert c.post("/api/auth/logout").status_code == 204
-        assert c.get("/api/sessions").status_code == 401
+        assert "event: done" in c.post("/api/chat/stream", json=ask).text
+        async def promote():
+            from backend.app.accounts import Account
+            await course.role(uid, "admin")
+            await Account.filter(id=uid).update(role="admin")
+
+        c.portal.call(promote)
+        assert c.get("/api/users").json()["data"]["list"]
+        kb_response = c.post("/api/knowledge-bases", json={"name": "独立验收库"}).json()
+        assert kb_response["code"] == "200", kb_response
+        base_url = "/api/knowledge-bases/" + kb_response["data"]["id"]
+        upload = c.post(base_url + "/documents", files={"file": ("note.txt", "每年组织四次安全培训。".encode())})
+        assert upload.json()["code"] == "200", upload.text
+        doc = upload.json()["data"]["id"]
+        assert c.get(base_url + "/documents").json()["data"]["total"] == 1
+        assert c.delete(base_url + "/documents/" + doc).json()["code"] == "200"
+        assert c.delete(base_url).json()["code"] == "200"
+        assert c.post("/api/auth/logout").json()["code"] == "200"
+        assert c.get("/api/sessions").json()["code"] == "401"
 
 
 if __name__ == "__main__":

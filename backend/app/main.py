@@ -8,15 +8,10 @@ from tortoise import Tortoise
 
 from . import config
 from .models.document import DocumentJob
-from .api.documents import router as documents_router
 from .ai import semantic_gate
-from .api.diagnostics import router
-from .api.auth import router as auth_router
-from .api.members import router as members_router
-from .api.users import router as users_router
 from . import accounts
-from .api.chat import router as chat_router
-from .api.knowledge_bases import router as catalog_router
+from .api import collect
+from .common.exception_handler import setup_exceptions
 
 @asynccontextmanager
 async def lifespan(app):
@@ -25,6 +20,8 @@ async def lifespan(app):
     try:
         await Tortoise.generate_schemas(safe=True)
         if config.COURSE:
+            from .ai.local import segmenter
+            segmenter().initialize()
             from .services.course import sync_catalog
             await sync_catalog()
         # A previous worker cannot resume its in-memory upload.
@@ -34,13 +31,9 @@ async def lifespan(app):
         await Tortoise.close_connections()
 
 app = FastAPI(title="问答大脑 · T7-2", version="1.2.0", lifespan=lifespan)
-app.include_router(router)
-app.include_router(auth_router)
-app.include_router(members_router)
-app.include_router(users_router)
-app.include_router(catalog_router)
-app.include_router(chat_router)
-app.include_router(documents_router)
+app.include_router(collect())
+if config.COURSE:
+    setup_exceptions(app)
 
 
 @app.exception_handler(RequestValidationError)

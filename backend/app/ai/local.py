@@ -59,7 +59,7 @@ def segmenter():
 
 def lexical(text):
     tokens = terms(text)
-    if config.RETRIEVAL_ENGINE == "bge":
+    if config.COURSE or config.RETRIEVAL_ENGINE == "bge":
         tokens += [t for t in segmenter().cut_for_search(normalize(text), HMM=False)
                    if len(t) >= 2 and not t.isascii()]
     return tokens

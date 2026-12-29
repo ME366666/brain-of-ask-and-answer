@@ -1,5 +1,6 @@
 """US33: tenant-scoped account administration."""
 from typing import Literal
+from pydantic import field_validator
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from tortoise.transactions import in_transaction
@@ -16,6 +17,13 @@ router = APIRouter(prefix="/api/users", tags=["角色管理"])
 
 class RoleChange(DTO):
     role: Literal["employee", "admin"]
+
+    @field_validator("role", mode="before")
+    @classmethod
+    def course_role(cls, value):
+        if config.COURSE and isinstance(value, str):
+            return {"ADMIN": "admin", "USER": "employee"}.get(value, value)
+        return value
 
 
 class Page(DTO):
