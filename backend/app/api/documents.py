@@ -8,7 +8,7 @@ router = APIRouter(prefix="/api/knowledge-bases/{kb_id}/documents", tags=["文�
 
 
 async def local_manager(actor=Depends(manager)):
-    if config.MODE != "local":
+    if config.MODE not in ("local", "course"):
         raise HTTPException(409, "请在 local 检索模式管理本地文档")
     return actor
 

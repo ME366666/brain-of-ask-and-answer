@@ -44,7 +44,10 @@ def validate_hits(req: SearchIn, data: SearchOut) -> SearchOut:
 
 
 async def retrieve(req: SearchIn) -> SearchOut:
-    if config.MODE == "http":
+    if config.COURSE:
+        from .services.course_search import search
+        data = await search(req)
+    elif config.MODE == "http":
         data = await remote_search(req)
     else:
         if req.query == "模拟超时":

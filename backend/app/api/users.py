@@ -1,9 +1,12 @@
 """US33: tenant-scoped account administration."""
 from typing import Literal
+from pydantic import field_validator
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from tortoise.transactions import in_transaction
 
+from .. import config
+from ..services import course
 from ..accounts import Account, resolve
 from ..identity import security
 from ..schemas import DTO
@@ -14,6 +17,13 @@ router = APIRouter(prefix="/api/users", tags=["角色管理"])
 
 class RoleChange(DTO):
     role: Literal["employee", "admin"]
+
+    @field_validator("role", mode="before")
+    @classmethod
+    def course_role(cls, value):
+        if config.COURSE and isinstance(value, str):
+            return {"ADMIN": "admin", "USER": "employee"}.get(value, value)
+        return value
 
 
 class Page(DTO):
@@ -50,6 +60,8 @@ async def change_role(id: str, body: RoleChange, actor=Depends(admin)) -> Profil
             raise HTTPException(404, "用户不存在")
         if user.role == "admin" and body.role == "employee" and len(admins) == 1:
             raise HTTPException(409, "至少保留一名在用管理员")
+        if config.COURSE:
+            await course.role(user.id, body.role)
         user.role = body.role
         await user.save(update_fields=["role"])
         return Profile.model_validate(user, from_attributes=True)

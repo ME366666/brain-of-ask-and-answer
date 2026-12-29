@@ -1,0 +1,40 @@
+name: qa-course
+services:
+  mysql:
+    image: mysql:8.0
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      MYSQL_DATABASE: ai_rag
+      MYSQL_USER: qa
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?run scripts.course_setup}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?run scripts.course_setup}
+      TZ: Asia/Shanghai
+    ports: ["127.0.0.1:13306:3306"]
+    volumes:
+      - business:/var/lib/mysql
+      - ./data/course/mysql.sql:/docker-entrypoint-initdb.d/01.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -uqa ai_rag -e 'SELECT 1 FROM knowledge_chunk LIMIT 1'"]
+      interval: 4s
+      timeout: 5s
+      retries: 40
+  vector:
+    image: pgvector/pgvector:pg16
+    container_name: ai-rag-pgvector
+    environment:
+      POSTGRES_DB: ai_rag_vector
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts.course_setup}
+      TZ: Asia/Shanghai
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - embeddings:/var/lib/postgresql/data
+      - ./data/course/vector.sql:/docker-entrypoint-initdb.d/01.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=$POSTGRES_PASSWORD psql -h127.0.0.1 -U postgres -d ai_rag_vector -c 'SELECT 1 FROM knowledge_chunk_vector LIMIT 1'"]
+      interval: 4s
+      timeout: 5s
+      retries: 40
+volumes:
+  business:
+  embeddings:

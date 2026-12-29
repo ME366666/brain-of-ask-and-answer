@@ -70,7 +70,7 @@ async def plan(w):
 def queries(w, i):
     task = w.tasks[i]
     if w.rounds == 1:
-        return list(dict.fromkeys(variants(task))) if config.MODE == "local" else [task]
+        return list(dict.fromkeys(variants(task))) if config.MODE in ("local", "course") else [task]
     if w.hint and i == w.pending[0]:
         rewritten = w.hint
     elif w.conflict:
@@ -117,7 +117,10 @@ async def retrieve(w):
 
 async def rerank(w):
     for i, (hits, docs) in w.batches.items():
-        if config.MODE == "mock":
+        if config.DASH_ON:
+            from .ai.course_models import rerank as remote_rerank
+            chosen = await remote_rerank(w.tasks[i], docs)
+        elif config.MODE == "mock":
             chosen = retrieval.rerank(w.tasks[i], hits)
         else:
             chosen = await asyncio.to_thread(retrieval.local.rerank, w.tasks[i], docs, hits=hits)
@@ -245,7 +248,7 @@ workflow = compile_agent()
 
 async def execute(initial, record):
     started = last = perf_counter()
-    w = Work(initial, config.GENERATION == "deepseek")
+    w = Work(initial, config.GENERATION != "extract")
     ids = {key: initial[key] for key in ("request_id", "session_id")}
     steps = []
     async for update in workflow.astream({"work": w}, stream_mode="updates"):

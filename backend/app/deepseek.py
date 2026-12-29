@@ -1,4 +1,4 @@
-"""DeepSeek 官方兼容接口。只向固定 HTTPS 地址发送请求，不跟随重定向。"""
+"""DeepSeek 和课程通义千问兼容接口。只向固定 HTTPS 地址发送请求，不跟随重定向。"""
 import asyncio
 from dataclasses import dataclass
 import json
@@ -78,11 +78,16 @@ async def complete(system: str, data: dict, budget: TokenBudget, limit: int) -> 
     body = {"model": config.MODEL, "messages": messages, "stream": False,
             "thinking": {"type": "disabled"}, "temperature": 0,
             "response_format": {"type": "json_object"}, "max_tokens": cap}
+    endpoint = ENDPOINT
+    if config.DASH_ON:
+        body.pop("thinking")
+        body["enable_thinking"] = False
+        endpoint = config.DASH_URL + "/compatible-mode/v1/chat/completions"
     try:
         async with asyncio.timeout(config.MODEL_TIMEOUT):
             async with httpx.AsyncClient(timeout=config.MODEL_TIMEOUT, trust_env=False,
                                          follow_redirects=False) as client:
-                response = await client.post(ENDPOINT, json=body, headers={
+                response = await client.post(endpoint, json=body, headers={
                     "Authorization": "Bearer " + config.API_KEY
                 })
     except (httpx.TimeoutException, TimeoutError):

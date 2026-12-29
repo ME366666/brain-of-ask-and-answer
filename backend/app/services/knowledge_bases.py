@@ -5,11 +5,13 @@ from uuid import uuid4
 from fastapi import HTTPException
 from tortoise.transactions import in_transaction
 
+from .. import config
+from . import course
 from ..accounts import Membership
 from ..identity import LABELS
 from ..models.knowledge_base import KnowledgeBase
 
-BUILTINS = {"demo": {"hr", "fixture"}, "other": {"sandbox"}}
+BUILTINS = {} if config.COURSE else {"demo": {"hr", "fixture"}, "other": {"sandbox"}}
 
 
 def active(tenant):
@@ -30,7 +32,8 @@ async def managed(tenant):
 
 async def create(actor, data):
     async with in_transaction():
-        row = await KnowledgeBase.create(id=uuid4().hex, tenant=actor.tenant,
+        key = await course.new_base(actor, data) if config.COURSE else uuid4().hex
+        row = await KnowledgeBase.create(id=key, tenant=actor.tenant,
                                          created_by=actor.id, **data)
         await Membership.create(account_id=actor.id, tenant=actor.tenant,
                                 kb_id=row.id, permission="manage")
@@ -53,6 +56,9 @@ async def edit(tenant, kb_id, changes):
     async with in_transaction():
         row = await locked(tenant, kb_id)
         row.update_from_dict(changes)
+        if config.COURSE:
+            await course.write("UPDATE knowledge_base SET name=%s,description=%s WHERE id=%s",
+                               row.name, row.description, row.id)
         await row.save(update_fields=list(changes))
         return row
 
@@ -60,6 +66,8 @@ async def edit(tenant, kb_id, changes):
 async def retire(tenant, kb_id):
     async with in_transaction():
         row = await locked(tenant, kb_id)
+        if config.COURSE:
+            await course.write("UPDATE knowledge_base SET status='停用' WHERE id=%s", row.id)
         row.retired_at = datetime.now(timezone.utc)
         row.cleanup_pending = True
         await row.save(update_fields=["retired_at", "cleanup_pending"])

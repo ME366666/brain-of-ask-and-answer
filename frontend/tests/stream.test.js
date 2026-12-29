@@ -43,3 +43,16 @@ for (const kind of ['done', 'error']) {
     assert.equal(cancelled,true)
   })
 }
+
+test('course token, business errors, roles and pagination', async () => {
+  const { get } = await import('../src/api.js')
+  const { token } = await import('../src/auth.js')
+  token.value = 'test-login'
+  globalThis.fetch = async (_, options) => {
+    assert.equal(options.headers.token, 'test-login')
+    return Response.json({ code: '200', msg: 'ok', data: { total: 1, list: [{ role: 'ADMIN' }] } })
+  }
+  assert.equal((await get('users')).items[0].role, 'admin')
+  globalThis.fetch = async () => Response.json({ code: '403', msg: '无权限', data: null })
+  await assert.rejects(ask({}, () => {}), { status: 403 })
+})

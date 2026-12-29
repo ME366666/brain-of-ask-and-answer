@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 import os
 from urllib.parse import urlsplit
@@ -7,14 +8,17 @@ from dotenv import load_dotenv
 from .credentials import local_key
 
 ROOT = Path(__file__).resolve().parents[2]
-load_dotenv(ROOT / ".env")
+COURSE = os.getenv("QA_PROFILE") == "course"
+load_dotenv(ROOT / (".env.course" if COURSE else ".env"))
 (ROOT / "data").mkdir(exist_ok=True)
 DB_URL = os.getenv("DB_URL", "sqlite://data/qa.sqlite3")
 MODE = os.getenv("SEARCH_MODE", "local")
 TASK1_URL = os.getenv("TASK1_URL", "http://127.0.0.1:8010")
 TASK1_BASES = json.loads(os.getenv("TASK1_KB_MAP", "{}"))
-if MODE not in {"mock", "local", "http"}:
+if MODE not in {"mock", "local", "http", "course"}:
     raise RuntimeError("Invalid search mode")
+if MODE == "course" and not COURSE:
+    raise RuntimeError("Set QA_PROFILE=course before starting the backend")
 if MODE == "http":
     url = urlsplit(TASK1_URL)
     if url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password:
@@ -26,18 +30,26 @@ if EVALUATION_TOKEN and (len(EVALUATION_TOKEN) < 24 or not EVALUATION_TOKEN.isas
                          or EVALUATION_TOKEN in {os.getenv("DEEPSEEK_API_KEY")}):
     raise RuntimeError("Use a separate evaluation token of at least 24 ASCII characters")
 MAX_ROUNDS = 3
-AGENTIC = os.getenv("QA_AGENTIC", "off") == "on"
+AGENTIC = os.getenv("QA_AGENTIC", "on" if COURSE else "off") == "on"
 MAX_CALLS = 6
 
-GENERATION = os.getenv("GENERATION_MODE", "auto")
-if GENERATION not in {"auto", "extract", "deepseek"}:
+DASH_ON = COURSE and os.getenv("COURSE_ONLINE") == "1"
+workspace = os.getenv("DASHSCOPE_WORKSPACE", "").strip() if COURSE else ""
+if workspace and not re.fullmatch("[a-zA-Z0-9-]+", workspace):
+    raise RuntimeError("Invalid DashScope workspace ID")
+DASH_URL = f"https://{workspace}.cn-beijing.maas.aliyuncs.com" if workspace else "https://dashscope.aliyuncs.com"
+EMBED_KEY = os.getenv("DASHSCOPE_API_KEY", "").strip() if DASH_ON else ""
+if DASH_ON and not EMBED_KEY:
+    raise RuntimeError("Set DASHSCOPE_API_KEY before enabling course models")
+GENERATION = ("qwen" if DASH_ON else "extract") if COURSE else os.getenv("GENERATION_MODE", "auto")
+if GENERATION not in {"auto", "extract", "deepseek"} and not DASH_ON:
     raise RuntimeError("Invalid GENERATION_MODE")
-API_KEY = "" if GENERATION == "extract" else (os.getenv("DEEPSEEK_API_KEY", "").strip() or local_key())
+API_KEY = EMBED_KEY if COURSE else "" if GENERATION == "extract" else (os.getenv("DEEPSEEK_API_KEY", "").strip() or local_key())
 if EVALUATION_TOKEN and EVALUATION_TOKEN == API_KEY:
     raise RuntimeError("Evaluation and generation credentials must differ")
 if GENERATION == "auto":
     GENERATION = "deepseek" if API_KEY else "extract"
-MODEL = os.getenv("DEEPSEEK_MODEL", "deepseek-flash")
+MODEL = "qwen-plus" if DASH_ON else os.getenv("DEEPSEEK_MODEL", "deepseek-flash")
 MODEL_TIMEOUT = float(os.getenv("DEEPSEEK_TIMEOUT", "25"))
 ROUND_LIMIT = int(os.getenv("QA_MAX_OUTPUT_TOKENS", "512"))
 TOTAL_LIMIT = int(os.getenv("QA_TOTAL_TOKENS", "8192"))
