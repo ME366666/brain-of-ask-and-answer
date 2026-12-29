@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 import os
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from dotenv import load_dotenv
 from .credentials import local_key
@@ -19,10 +20,40 @@ if MODE not in {"mock", "local", "http", "course"}:
     raise RuntimeError("Invalid search mode")
 if MODE == "course" and not COURSE:
     raise RuntimeError("Set QA_PROFILE=course before starting the backend")
-if MODE == "http":
-    url = urlsplit(TASK1_URL)
-    if url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password:
-        raise RuntimeError("Invalid Knowledge Hub URL")
+
+
+def validate_hub(url, bases, *, course):
+    if not isinstance(bases, dict):
+        raise ValueError("TASK1_KB_MAP must be a tenant -> knowledge base -> UUID object")
+    if course and not bases:
+        return
+    target = urlsplit(url)
+    if (target.scheme not in {"http", "https"} or not target.hostname or target.port == 0
+            or target.username is not None or target.query or target.fragment):
+        raise ValueError("Invalid Knowledge Hub URL")
+    for tenant, mapping in bases.items():
+        if not isinstance(mapping, dict) or (course and tenant != "demo"):
+            raise ValueError("Invalid TASK1_KB_MAP tenant or mapping")
+        for kb, value in mapping.items():
+            if course and (not re.fullmatch(r"[1-9][0-9]{0,9}", kb) or int(kb) > 2147483647):
+                raise ValueError("Course mapping keys must be positive MySQL knowledge_base.id values")
+            try:
+                UUID(value)
+            except (ValueError, TypeError, AttributeError):
+                raise ValueError("TASK1_KB_MAP requires Knowledge Hub UUIDs") from None
+
+
+if MODE in {"http", "course"}:
+    validate_hub(TASK1_URL, TASK1_BASES, course=COURSE)
+
+
+def course_hub_id(tenant, kb):
+    """Only explicitly mapped course libraries use the remote index."""
+    if COURSE and kb in TASK1_BASES.get(tenant, {}):
+        return str(UUID(TASK1_BASES[tenant][kb]))
+    return None
+
+
 LOCAL_CORPUS = ROOT / "data" / "chunks.json"
 EVALUATION_TOKEN = os.getenv("EVALUATION_TOKEN", "").strip()
 EVALUATION_KBS = tuple(filter(None, (kb.strip() for kb in os.getenv("EVALUATION_KBS", "fixture").split(","))))

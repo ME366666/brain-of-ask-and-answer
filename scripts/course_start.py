@@ -60,7 +60,7 @@ def main():
     prepare()
     # Use exactly the file passed to Compose, not unrelated shell credentials.
     for name in ("MYSQL_PASSWORD", "MYSQL_ROOT_PASSWORD", "POSTGRES_PASSWORD", "DB_URL", "VECTOR_DSN",
-                 "QA_JWT_SECRET", "SEARCH_MODE", "VECTOR_STORE", "RETRIEVAL_ENGINE", "QA_AGENTIC",
+                 "QA_JWT_SECRET", "SEARCH_MODE", "TASK1_URL", "TASK1_KB_MAP", "VECTOR_STORE", "RETRIEVAL_ENGINE", "QA_AGENTIC",
                  "COURSE_DEMO_VECTORS", "COURSE_ONLINE", "DASHSCOPE_API_KEY", "DASHSCOPE_WORKSPACE", "EVALUATION_TOKEN", "EVALUATION_KBS"):
         os.environ.pop(name, None)
     run(*COMPOSE, "up", "-d", "--wait")

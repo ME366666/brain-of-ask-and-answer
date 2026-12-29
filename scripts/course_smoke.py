@@ -9,12 +9,56 @@ from dotenv import dotenv_values
 from fastapi.testclient import TestClient
 
 
+def check_hub(c, kb):
+    """Verify real MySQL joins using the in-process Task 1 server."""
+    import json
+    from unittest.mock import patch
+    import httpx
+    from backend.app import config
+    from backend.app.services import course, course_search, knowledge_hub
+    from mock.task1 import app as hub, KB
+
+    def client():
+        return httpx.AsyncClient(transport=httpx.ASGITransport(app=hub), base_url="http://hub.test/")
+
+    ask = {"kb_id": kb, "question": "年假提前几天申请？"}
+    local = c.portal.call(course_search.chunks, "demo", kb)
+    saved = []
+    with patch.object(config, "TASK1_BASES", {"demo": {kb: KB}}), patch.object(knowledge_hub, "client", client):
+        for _ in range(2):
+            reply = c.post("/api/chat", json=ask).json()
+            assert reply["code"] == "200", reply.get("msg")
+            answer = reply["data"]
+            assert answer["status"] == "answered" and answer["citations"]
+            rid = answer["request_id"]
+            refs = c.portal.call(course.rows,
+                "SELECT m.document_id,m.chunk_id,m.chunk_content,c.extra_meta,d.file_url "
+                "FROM agent_run a JOIN message_reference m ON m.message_id=a.message_id "
+                "JOIN knowledge_chunk c ON c.id=m.chunk_id AND c.document_id=m.document_id "
+                "JOIN knowledge_document d ON d.id=c.document_id AND d.kb_id=c.kb_id "
+                "WHERE a.run_no=%s AND d.kb_id=%s AND m.retrieval_source='knowledge_hub' "
+                "ORDER BY m.rank_no", rid, kb)
+            assert len(refs) == len(answer["citations"])
+            for ref, source in zip(refs, answer["citations"]):
+                assert json.loads(ref["extra_meta"]) == {
+                    "knowledge_base_id": KB, "document_id": source["doc_id"], "chunk_id": source["chunk_id"]}
+                assert ref["file_url"] == f"hub://{KB}/documents/{source['doc_id']}"
+                assert ref["chunk_content"] == source["text"]
+            saved.append([(row["document_id"], row["chunk_id"]) for row in refs])
+            path = f"/api/citations/{rid}/1"
+            assert c.get(path).json()["data"]["parent_content"]
+        assert saved[0] == saved[1]
+    assert c.get(path).json()["code"] == "409"
+    assert c.portal.call(course_search.chunks, "demo", kb) == local
+    print("Hub UUIDs, course joins, stable IDs and local isolation OK")
+
+
 def main():
     env = dotenv_values(".env.course")
     url = urlsplit(env["DB_URL"])
     if url.hostname != "127.0.0.1" or url.port != 13306:
         raise SystemExit("Expected local course compose settings")
-    os.environ.update(QA_PROFILE="course", DB_URL=env["DB_URL"].replace(":13306/", ":13307/"),
+    os.environ.update(QA_PROFILE="course", TASK1_KB_MAP="{}", DB_URL=env["DB_URL"].replace(":13306/", ":13307/"),
                       COURSE_ONLINE="0", DASHSCOPE_API_KEY="", GENERATION_MODE="extract")
     from backend.app.main import app
     from backend.app import config
@@ -67,6 +111,8 @@ def main():
         assert audit[0]["steps"] == audit[0]["total_step"] == len(result["trace"])
         assert audit[0]["refs"] == len(result["citations"])
         assert "event: done" in c.post("/api/chat/stream", json=ask).text
+        check_hub(c, kb)
+
         async def promote():
             from backend.app.accounts import Account
             await course.role(uid, "admin")
