@@ -1,0 +1,51 @@
+/* Conversation and sources */
+.feed { min-height:0; flex:1; overflow:auto; padding:20px 0 28px }
+.turn { margin-bottom:34px; overflow-wrap:anywhere }
+.turn:last-child { margin-bottom:0 }
+.question { width:fit-content; max-width:84%; margin-left:auto; padding:11px 17px; background:var(--hover); border-radius:19px; font-size:15px; line-height:1.7; white-space:pre-wrap }
+.turn h3 { margin:24px 0 8px; display:flex; align-items:center; gap:7px; font-weight:600; font-size:14px }
+.turn .mascot { width:38px; margin:0 0 0 -5px }
+.turn small { font-size:12px; color:var(--muted); font-weight:400 }
+.working { animation:pulse 1.4s ease-in-out infinite }
+@keyframes pulse { 50% { opacity:.55 } }
+.answer,blockquote { white-space:pre-wrap; line-height:1.85; font-size:15px }
+.answer { margin:12px 0 16px }
+button.ref-link { font-size:12px; padding:1px 5px; margin:0 2px; background:var(--tint); border-radius:5px; vertical-align:1px }
+button.ref-link:not(:disabled):hover { background:var(--tint) }
+.cite { display:flex; align-items:center; gap:8px; max-width:100%; font-size:13px; text-align:left; background:var(--bare); border:1px solid var(--line); padding:9px 11px; margin:6px 0; color:var(--secondary); border-radius:10px }
+.cite small { white-space:nowrap; padding-left:5px }
+.cite[aria-expanded=true] svg:last-child { transform:rotate(180deg) }
+blockquote { margin:10px 0; padding:6px 16px; color:var(--secondary); font-size:14px; border-left:2px solid var(--edge) }
+blockquote div { margin:5px 0 }
+.rating { margin:11px 0 0 -6px; display:flex; flex-wrap:wrap; align-items:center }
+.rating button svg { width:16px; height:16px }
+.rating button { color:var(--muted) }
+.rating button[aria-pressed=true],.rating button[aria-expanded=true] { color:var(--accent); background:var(--tint) }
+.rating small { margin-left:8px }
+.rating form { flex-basis:100%; display:flex; align-items:center; gap:10px; margin:10px 0 0 6px }
+.rating textarea { resize:vertical; flex:1; min-width:0 }
+.turn details { font-size:13px; color:var(--secondary) }
+.agent-log { width:fit-content; max-width:100%; margin-block:6px 12px }
+.agent-log summary { display:flex; gap:5px; align-items:center; flex-wrap:wrap; padding:3px 0; color:var(--muted); list-style:none }
+.agent-log[open] summary svg { transform:rotate(90deg) }
+.agent-log summary:hover { color:var(--text) }
+.agent-log small { padding-left:6px }
+.agent-log ol { list-style:none; padding:0; margin:16px 0 8px 8px }
+.agent-log li { position:relative; padding:0 0 14px 19px; border-left:1px solid var(--edge) }
+.agent-log li:last-child { border-color:transparent; padding-bottom:3px }
+.agent-log li::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--muted); position:absolute; top:6px; left:-4px }
+.agent-log li div { margin-top:3px }
+dialog { padding:0; background:var(--page); border:1px solid var(--line); width:min(450px,93vw); border-radius:19px; color:var(--text); box-shadow:0 10px 55px #0002 }
+dialog::backdrop { background:#14151c4a }
+.dialog-body { padding:20px 23px }
+.dialog-title { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px }
+.dialog-body p { font-size:13px; color:var(--secondary) }
+.agent-stats dl { margin-top:14px }
+.agent-stats dl div { display:flex; justify-content:space-between; padding:12px 0; border-top:1px solid var(--line) }
+.agent-stats dd { font-weight:600; font-variant-numeric:tabular-nums }
+.finder { width:min(530px,94vw); margin:15vh auto auto }
+.finder-input { display:flex; gap:12px; padding:13px 14px 13px 21px; align-items:center; border-bottom:1px solid var(--line); color:var(--secondary) }
+.finder input { border:none; background:none; min-width:0; flex:1; font-size:15px; color:var(--text); outline:none }
+.finder-list { padding:10px; max-height:48vh; overflow:auto }
+.finder-list small { max-width:40%; overflow:hidden; text-overflow:ellipsis }
+.finder-list .side-row:first-child { background:var(--hover) }

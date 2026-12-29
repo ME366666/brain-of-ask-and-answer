@@ -1,4 +1,6 @@
 <script setup>
+import { ArrowLeft } from 'lucide-vue-next'
+import ThemeToggle from '../components/ThemeToggle.vue'
 import DocumentManager from '../components/DocumentManager.vue'
 import KnowledgeBaseManager from '../components/KnowledgeBaseManager.vue'
 import { ref, onMounted } from 'vue'
@@ -38,7 +40,7 @@ async function change(kind) {
   error.value = ''
   const id = target.value.trim(), kbId = kb.value.trim()
   if (!kbId) { error.value = '请填写已启用的知识库编号'; return }
-  if (!/^[a-f0-9]{32}$/.test(id)) { error.value = '请填写目标账号的 32 位小写十六进制 id'; return }
+  if (!/^(?:[1-9]\d{0,9}|[a-f0-9]{32})$/.test(id)) { error.value = '请填写目标账号的数字 ID 或 32 位十六进制 ID'; return }
   const name = (bases.value.find(b => b.id === kbId) || {}).name || kbId
   busy.value = true
   try {
@@ -60,7 +62,7 @@ async function change(kind) {
 async function copy() {
   try {
     await navigator.clipboard.writeText(me.value?.id || '')
-    notice.value = '账号 id 已复制，发给管理员即可'
+    notice.value = '账号 ID 已复制'
   } catch { error.value = '浏览器不允许自动复制，请手动选中复制' }
 }
 
@@ -104,7 +106,10 @@ onMounted(load)
 <template>
   <main class="admin">
     <header>
-      <a class="back" href="#/">← 回到问答</a>
+      <div class="admin-tools">
+        <a class="back" href="#/"><ArrowLeft :size="16"/>回到问答</a>
+        <ThemeToggle/>
+      </div>
       <h1>账号与授权</h1>
       <p>管理账号、角色和知识库授权。文档操作使用授权栏中的知识库编号。</p>
     </header>
@@ -114,11 +119,12 @@ onMounted(load)
       <dl>
         <dt>用户名</dt><dd>{{ me?.username || '—' }}</dd>
         <dt>角色</dt><dd>{{ me?.role === 'admin' ? '管理员' : me?.role === 'demo' ? '演示身份' : '员工' }}</dd>
-        <dt>账号 id</dt>
+        <dt>账号 ID</dt>
         <dd class="id">{{ me?.id || '—' }} <button class="link" type="button" @click="copy">复制</button></dd>
         <dt>可用知识库</dt>
         <dd>{{ me?.kb_ids?.length ? me.kb_ids.join('、') : '暂无，需管理员授权' }}</dd>
       </dl>
+      <p v-if="notice" class="ok" role="status">{{ notice }}</p>
     </section>
 
     <section v-if="!demo && me?.role === 'admin'" class="panel">
@@ -159,15 +165,14 @@ onMounted(load)
           </select>
         </label>
       </div>
-      <p class="tip">列表里只有你已被授权的库；管理员本人也要先有该库授权才会出现，因此库编号可以直接手填。</p>
-      <label>目标账号 id
-        <input v-model="target" :disabled="busy" placeholder="32 位十六进制，请对方在自己的管理页复制" maxlength="32" />
+      <p class="tip">列表只显示已授权的库，也可以手动填写知识库编号。</p>
+      <label>目标账号 ID
+        <input v-model="target" :disabled="busy" placeholder="请输入对方在「我的账号」中复制的 ID" maxlength="32" />
       </label>
       <div class="acts">
         <button type="button" :disabled="busy" @click="grant">{{ busy ? '提交中' : '授予' }}</button>
         <button type="button" class="ghost" :disabled="busy" @click="revoke">撤销该库权限</button>
       </div>
-      <p class="ok" v-if="notice">{{ notice }}</p>
       <p class="tip">撤权后，后续请求会重新校验权限，正在生成的答复也会在推送期间复核权限。</p>
     </section>
 

@@ -3,7 +3,13 @@ import { ref, computed, nextTick, watch, onMounted, onUnmounted } from 'vue'
 import { get, ask, put } from '../api.js'
 import { profile } from '../auth.js'
 
+import { ChartNoAxesColumn, PanelLeft, Settings2, X } from 'lucide-vue-next'
 import PassageDialog from '../components/PassageDialog.vue'
+import WorkspaceSide from '../components/WorkspaceSide.vue'
+import WelcomePanel from '../components/WelcomePanel.vue'
+import MessageTurn from '../components/MessageTurn.vue'
+import QueryComposer from '../components/QueryComposer.vue'
+import ThemeToggle from '../components/ThemeToggle.vue'
 
 const dialog = ref()
 const labels = {answered:'已回答', refused:'依据不足', timeout:'请求超时', interrupted:'已中断',
@@ -15,6 +21,25 @@ const bases = ref([]), kb = ref(''), history = ref([]), sid = ref(null)
 const input = ref(''), rows = ref([]), busy = ref(false), error = ref('')
 const feed = ref(), side = ref(false), health = ref(null)
 
+const collapsed = ref(localStorage.getItem('qa.collapsed') === 'yes')
+const composer = ref()
+const currentTitle = computed(() => history.value.find(s=>s.id===sid.value)?.title || rows.value[0]?.question || '新会话')
+
+function toggleSide() {
+  if (window.matchMedia('(max-width: 720px)').matches) {
+    side.value = !side.value
+    return
+  }
+  collapsed.value = !collapsed.value
+  localStorage.setItem('qa.collapsed', collapsed.value ? 'yes' : 'no')
+}
+function selectBase(id) {
+  if (busy.value) return
+  side.value = false
+  if (id === kb.value) return
+  kb.value = id
+  reset()
+}
 const ready = computed(() => bases.value.length > 0)
 const samples = computed(() => kb.value === 'hr' || kb.value === '207' ? [
   '年休假需要提前几天申请？','请两天假需要谁审批？','漏打卡怎么补卡？','研发岗位试用期工资是多少？', ...(health.value?.agentic ? ['婚假有多少天？研发岗位试用期工资是多少？','病假需要哪些材料？申请病假要提前几天？'] : [])
@@ -51,7 +76,11 @@ function savedView() {
   try { return JSON.parse(sessionStorage.getItem('qa.current')) } catch { return null }
 }
 function reset() {
-  if (!busy.value) { resetView(); remember() }
+  if (!busy.value) {
+    resetView()
+    remember()
+    nextTick(() => composer.value?.focus())
+  }
 }
 function resetView() {
   sourceVersion++
@@ -116,13 +145,6 @@ async function rate(turn, rating) {
     turn.notice = '评价已保存'
   } catch (e) { await handleError(e) }
   finally { turn.saving = false }
-}
-function parts(result) {
-  if (!result.citations.length) return [{text:result.answer}]
-  return result.answer.split(/(\[\d+\])/).map((text, i) => {
-    const index = Number(text.slice(1,-1))-1
-    return i%2 && result.citations[index] ? {text,index} : {text}
-  })
 }
 async function source(turn,index,locate=false) {
   const version = ++sourceVersion
@@ -208,131 +230,45 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <p v-if="active && checking" role="status">正在核对知识库权限…</p>
-  <div class="shell" v-else-if="active">
-    <aside :class="{visible:side}">
-      <div class="brand"><b>知</b> 问答大脑</div>
-      <button class="new" :disabled="busy" @click="reset">＋　新建会话</button>
-      <h4>最近会话</h4>
-      <nav>
-        <p v-if="!history.length">还没有会话记录</p>
-        <button v-for="s in history" :key="s.id" :class="{active:sid===s.id}" :disabled="busy" @click="open(s)">{{s.title}}</button>
-      </nav>
-      <small class="me">
-        <span>{{profile?.username || '未登录'}}{{profile?.role==='admin' ? ' · 管理员' : profile?.role==='demo' ? ' · 演示身份' : ''}}</span>
-        <button type="button" class="link" :disabled="busy" @click="emit('admin',kb)">账号与授权</button>
-        <button type="button" class="link" @click="emit('logout')">退出</button>
-      </small>
-    </aside>
-    <button class="veil" v-if="side" aria-label="关闭会话列表" @click="side=false"></button>
-    <main>
-      <dialog class="agent-stats" ref="stats" aria-label="模型用量">
-        <h3>我的模型用量</h3>
-        <p>当前可访问会话中最近 100 条问答，仅统计 V1.2 已保存记录。</p>
-        <dl v-if="usage">
-          <div v-for="(item,k) in {'questions':'问答次数','calls':'生成与校验请求','tokens':'已结算 Token','avg_ms':'平均耗时（毫秒）','failures':'服务或预算异常'}" :key="k">
-            <dt>{{item}}</dt><dd>{{usage[k]}}</dd>
-          </div>
-        </dl>
-        <p v-else>正在统计…</p>
-        <button @click="stats.close()">关闭</button>
-      </dialog>
-      <PassageDialog ref="dialog"  :key="kb"/>
-      <header>
-        <button class="menu" @click="side=true" aria-label="打开会话列表">☰</button>
-        <select v-if="ready" v-model="kb" :disabled="busy" @change="reset" aria-label="选择知识库">
-          <option v-for="b in bases" :key="b.id" :value="b.id">{{b.name}}</option>
-        </select>
-        <span v-else>未获授权知识库</span>
-        <span class="state">{{health ? (health.search==='course' ? (health.embedding==='bm25-only' ? '课程库 · BM25' : '课程库 · 混合检索') : health.search==='http' ? '接口联调' : health.search==='mock' ? '固定样本' : '本地检索') : '连接中'}} · {{health?.model || '原文摘录'}}</span>
-        <button class="usage-btn" v-if="health?.agentic" @click="showUsage">用量</button>
-        <button class="act" :disabled="busy" @click="emit('admin',kb)">账号</button>
-        <button class="act" @click="emit('logout')">退出</button>
-      </header>
-      <section ref="feed">
-        <div class="welcome" v-if="!rows.length">
-          <div class="mark">§</div>
-          <div class="agent-label" v-if="health?.agentic">V1.2 · Agentic RAG</div>
-          <h1>想查哪条制度？</h1>
-          <p v-if="!ready">当前账号还没有知识库权限，先到「账号与授权」查看自己的授权状态，或请管理员授权后再提问。</p>
-          <button v-if="!ready" class="link" @click="loadAccess()">刷新权限</button>
-          <p v-else-if="kb==='hr'">从员工手册和考勤办法中查找条款，点开出处即可核对原文。</p>
-          <p v-else-if="kb==='enterprise'">可查询故障代码、指示灯、现场安装、售后质保和差旅报销。点击引用可核对工作表行号、页码或原文段落。</p>
-          <p v-else-if="kb==='fixture'">这里仅收录申请步骤，可用于测试资料不足时的答复。</p>
-          <p v-else>输入问题，在当前授权库内查找资料。</p>
-          <div class="examples" v-if="ready">
-            <button v-for="q in samples" :key="q" :disabled="busy" @click="submit(q)">{{q}} <span>↗</span></button>
-          </div>
+  <p v-if="active && checking" class="loading" role="status">正在核对知识库权限…</p>
+  <div class="shell" :class="{ collapsed }" v-else-if="active">
+    <WorkspaceSide :bases="bases" :kb="kb" :history="history" :sid="sid" :side="side" :busy="busy"
+      @reset="reset" @select="selectBase" @toggle="toggleSide" @close="side=false" @open="open"
+      @logout="emit('logout')" @admin="emit('admin',kb)"/>
+    <main class="workspace" :class="{empty:!rows.length}">
+      <dialog class="agent-stats" ref="stats" aria-label="模型用量" @click.self="stats.close()">
+        <div class="dialog-body">
+          <div class="dialog-title"><h3>我的用量</h3><button class="icon-btn" aria-label="关闭" @click="stats.close()"><X/></button></div>
+          <p>统计当前有权访问的最近 100 条已保存问答。</p>
+          <dl v-if="usage">
+            <div v-for="(item,k) in {'questions':'问答次数','calls':'生成与校验请求','tokens':'已结算 Token','avg_ms':'平均耗时（毫秒）','failures':'服务或预算异常'}" :key="k">
+              <dt>{{item}}</dt><dd>{{usage[k]}}</dd>
+            </div>
+          </dl>
+          <p v-else>正在统计…</p>
         </div>
-        <article v-for="(turn,i) in rows" :key="turn.result.request_id || i">
-          <div class="question">{{turn.question}}</div>
-          <h3>问答大脑 <small role="status">{{turn.progress || (turn.result.agent?.outcome==='clarify' ? '需要澄清' : turn.result.agent?.outcome==='partial' ? '部分回答' : labels[turn.result.status])}}</small></h3>
-          <details class="agent-log" v-if="turn.result.agent || turn.live?.length" :open="!!turn.progress">
-            <summary>智能体执行过程
-              <small v-if="turn.result.agent">{{turn.result.rounds}} 轮检索 · {{turn.result.citations.length}} 处引用 · {{(turn.result.agent.elapsed_ms/1000).toFixed(2)}} 秒</small>
-            </summary>
-            <ol>
-              <li v-for="(s,n) in turn.result.agent?.steps || turn.live" :key="n">
-                <b>{{steps[s.node] || s.node}}</b>
-                <small>{{s.round ? '第 '+s.round+' 轮 · ' : ''}}{{s.ms}} ms</small>
-                <div>{{s.detail}}</div>
-              </li>
-            </ol>
-            <small v-if="turn.result.agent">{{turn.result.agent.mode!=='extract' ? turn.result.agent.mode+' · '+turn.result.agent.calls+' 次调用 · '+turn.result.agent.tokens+' Token' : '本地离线模式'}} · {{turn.result.request_id}}</small>
-          </details>
-          <div class="answer"><template v-for="(part,n) in parts(turn.result)" :key="n"><button
-            v-if="part.index!=null" class="link ref-link" :aria-label="'定位引用 '+part.text"
-            @click="source(turn,part.index,true)">{{part.text}}</button><template v-else>{{part.text}}</template></template></div>
-          <button class="cite" v-for="(c,j) in turn.result.citations" :key="j" @click="source(turn,j)">[{{j+1}}] {{c.title}} · {{c.location || '无法定位'}}　{{turn.show===j?'收起':'查看原文'}}</button>
-          <blockquote v-if="turn.show!=null" :id="'cite-'+turn.result.request_id">
-            <strong>{{turn.source.title}} · {{turn.source.location}}</strong>
-            <div>{{turn.source.text}}</div>
-            <button class="link" @click="source(turn,turn.show,true)">定位条款 ↗</button>
-            <small v-if="turn.source.document_version"> · 版本 {{ turn.source.document_version }}</small>
-            <details v-if="turn.source.parent_content"><summary>查看上级段落</summary>{{ turn.source.parent_content }}</details>
-          </blockquote>
-          <div class="rating" v-if="turn.result.status === 'answered'">
-            <button v-for="(label,value) in {up:'有帮助',down:'没帮助'}" :key="value"
-              :disabled="turn.saving" :aria-pressed="turn.rating===value" @click="rate(turn,value)">{{label}}</button>
-            <button @click="turn.editing=!turn.editing;turn.notice=''">{{turn.editing?'收起':'补充意见'}}</button>
-            <small role="status">{{turn.notice}}</small>
-            <form v-if="turn.editing" @submit.prevent="rate(turn,turn.rating)">
-              <textarea v-model="turn.comment" maxlength="500" aria-label="评价意见" placeholder="填写意见后选择上方评价"></textarea>
-              <button :disabled="!turn.rating || turn.saving">保存</button>
-            </form>
-          </div>
-          <details v-if="turn.result.trace && !turn.result.agent"><summary>查看处理记录</summary>
-            <p>{{turn.result.trace.map(n=>steps[n]).join(' → ')}}</p>
-            请求编号　{{turn.result.request_id}}
-          </details>
-        </article>
+      </dialog>
+      <PassageDialog ref="dialog" :key="kb" />
+      <header class="topbar">
+        <button class="icon-btn menu" @click="toggleSide" aria-label="打开会话列表" title="展开侧栏"><PanelLeft /></button>
+        <strong class="truncate">{{ currentTitle }}</strong>
+        <div class="top-actions">
+          <button class="usage-btn" v-if="health?.agentic" @click="showUsage" title="我的用量" aria-label="我的用量">
+            <ChartNoAxesColumn :size="17" /><span>用量</span>
+          </button>
+          <ThemeToggle />
+          <button class="icon-btn act" title="账号与授权" aria-label="账号与授权" :disabled="busy" @click="emit('admin',kb)"><Settings2 /></button>
+        </div>
+      </header>
+      <section class="feed" v-show="rows.length" ref="feed" aria-label="对话记录">
+        <MessageTurn v-for="(turn,i) in rows" :key="i" :turn="turn" :steps="steps" :labels="labels"
+          @rate="rate" @source="source" />
       </section>
-      <footer>
-        <div role="alert" v-if="error">{{error}}</div>
-        <form @submit.prevent="submit(input)">
-          <textarea v-model="input" aria-label="输入问题" placeholder="输入问题，按 Enter 发送" maxlength="1000" rows="2" @keydown.enter.exact="e=>{if(!e.isComposing){e.preventDefault();submit(input)}}" />
-          <button type="submit" :disabled="busy || !ready">{{busy?'处理中':'发送 ↑'}}</button>
-        </form>
-        <small>{{health?.generation==='qwen' ? '问题和候选片段将发往百炼，请勿输入敏感信息' : health?.generation==='deepseek' ? '问题和命中片段将发往 DeepSeek，请勿输入敏感信息' : '原文摘录'}}</small>
-      </footer>
+      <WelcomePanel :empty="!rows.length" :kb="kb" :ready="ready" :samples="samples" :busy="busy"
+        @ask="submit" @refresh="loadAccess()">
+        <QueryComposer ref="composer" v-model="input" :bases="bases" :kb="kb" :busy="busy" :health="health"
+          :error="error" @select="selectBase" @send="submit" @dismiss="error=''" />
+      </WelcomePanel>
     </main>
   </div>
 </template>
-
-<style scoped>
-.usage-btn {font-size:14px;color:#156459;background:transparent;border:none;cursor:pointer;white-space:nowrap}
-.agent-label {color:#126858;font-weight:600;letter-spacing:.08em;margin-top:16px}
-.agent-log {padding:12px 16px;margin:10px 0 18px;background:#f3f8f7;border:1px solid #d5e7e3;border-radius:12px;font-size:14px;color:#214942;overflow-wrap:anywhere}
-.agent-log summary {cursor:pointer;font-weight:600;line-height:1.8}
-.agent-log small {color:#506966;font-weight:400;margin-left:.5em}
-.agent-log ol {list-style:none;padding:0 0 0 6px;margin:14px 0}
-.agent-log li {position:relative;padding:0 0 15px 18px;border-left:1px solid #a9ccc5;line-height:1.65}
-.agent-log li:last-child {padding-bottom:0;border-color:transparent}
-.agent-log li::before {position:absolute;content:'';width:9px;height:9px;border-radius:50%;background:#087663;left:-5px;top:6px}
-.agent-log li div {font-size:13px;color:#47635e}
-.agent-stats {width:min(410px,90vw);border:1px solid #dde7e6;border-radius:16px;padding:22px;color:#183c39}
-.agent-stats::backdrop {background:#162c3b55}
-.agent-stats dl div {display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #e1ecea}
-.agent-stats dd {font-weight:700}
-.agent-stats button {padding:8px 18px;border-radius:8px;color:white;background:#116858}
-</style>

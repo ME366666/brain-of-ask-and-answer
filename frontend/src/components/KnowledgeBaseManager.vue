@@ -73,6 +73,6 @@ onMounted(refresh)
 </template>
 
 <style scoped>
-article { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #ddd; overflow-wrap: anywhere; }
-.admin button.danger { color: #ac2929; }
+article { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.admin button.danger { color: var(--danger); }
 </style>

@@ -51,24 +51,24 @@ dialog {
   overflow-wrap: anywhere;
 }
 dialog::backdrop {
-  background: #102e3866;
+  background: #14151c4a;
 }
 .bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 15px 0;
-  border-bottom: 1px solid #dbe6e5;
+  border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;
-  background: white;
+  background:var(--page);
 }
 .bar button {
   flex: none;
 }
 p {
   font-size: 14px;
-  color: #577173;
+  color: var(--muted);
 }
 .passage {
   display: block;
@@ -78,8 +78,8 @@ p {
   scroll-margin-top: 70px;
 }
 mark {
-  background: #fff1c6;
-  border-left: 3px solid #c38912;
+  background:var(--tint);
+  border-left: 3px solid var(--accent);
   color: inherit;
   border-radius: 6px;
 }
