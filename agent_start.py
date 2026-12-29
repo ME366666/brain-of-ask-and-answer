@@ -18,7 +18,7 @@ parser.add_argument("--port", type=int, default=8102)
 parser.add_argument("--fast", action="store_true")
 parser.add_argument("--no-browser", action="store_true")
 args = parser.parse_args()
-os.environ.update(QA_AGENTIC="on", GENERATION_MODE=args.mode, SEARCH_MODE="local",
+os.environ.update(QA_PROFILE="offline", QA_AGENTIC="on", GENERATION_MODE=args.mode, SEARCH_MODE="local",
                   DB_URL="sqlite://data/v12.sqlite3", VECTOR_STORE="sqlite", ENTITY_REVIEW="rules",
                   LANGCHAIN_TRACING_V2="false", LANGSMITH_TRACING="false", EVALUATION_TOKEN="",
                   RETRIEVAL_ENGINE="baseline", HYDE_MODE="off")

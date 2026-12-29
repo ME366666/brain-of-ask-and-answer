@@ -4,8 +4,10 @@ import sys
 import json
 from pathlib import Path
 
+sys.stdin.reconfigure(encoding="utf8")
+sys.stdout.reconfigure(encoding="utf8")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-os.environ.update(DB_URL="sqlite://:memory:", QA_ALLOW_DEMO="1", QA_AGENTIC="on", SEARCH_MODE="local",
+os.environ.update(QA_PROFILE="offline", DB_URL="sqlite://:memory:", QA_ALLOW_DEMO="1", QA_AGENTIC="on", SEARCH_MODE="local",
                   GENERATION_MODE="extract", RETRIEVAL_ENGINE="baseline")
 from fastapi.testclient import TestClient
 from backend.app.main import app

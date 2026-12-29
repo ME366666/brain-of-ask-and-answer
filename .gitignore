@@ -16,5 +16,8 @@ __pycache__/
 .vscode/
 .DS_Store
 data/
+/teacher-data/
+ai_rag.sql
+ai_rag_vector.sql
 wheelhouse/
 runtime/

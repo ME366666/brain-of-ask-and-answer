@@ -70,7 +70,7 @@ def segmenter():
 
 def lexical(text):
     tokens = terms(text)
-    if config.RETRIEVAL_ENGINE == "bge":
+    if config.COURSE or config.RETRIEVAL_ENGINE == "bge":
         tokens += [t for t in segmenter().cut_for_search(normalize(text), HMM=False)
                    if len(t) >= 2 and not t.isascii()]
     return tokens
@@ -221,7 +221,7 @@ def rank_candidates(question: str, candidates: list[Chunk], *, hits: SearchOut |
 
 def rerank(question: str, candidates: list[Chunk], *, hits: SearchOut | None = None, rerank_enabled=True) -> list[Chunk]:
     ranked = rank_candidates(question, candidates, hits=hits) if rerank_enabled else candidates
-    limit = 2 if config.GENERATION == "deepseek" else 1
+    limit = 2 if config.GENERATION != "extract" else 1
     if hits is not None and config.RETRIEVAL_ENGINE == "bge" and config.MODE == "local":
         from . import semantic_gate, relevance, sufficiency
         if semantic_gate.enabled():

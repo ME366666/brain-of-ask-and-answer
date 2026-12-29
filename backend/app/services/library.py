@@ -7,6 +7,8 @@ from uuid import uuid4
 from fastapi import HTTPException
 from tortoise.transactions import in_transaction
 
+from .. import config
+from . import course, course_search
 from ..ai import local
 from ..accounts import Account, Membership
 from ..models.document import Document, DocumentJob
@@ -24,6 +26,8 @@ async def removed(tenant, kb):
 
 
 async def rows(tenant, kb):
+    if config.COURSE:
+        return await course_search.chunks(tenant, kb)
     source = await asyncio.to_thread(local.corpus)
     hidden = await removed(tenant, kb)
     result = [c for c in source if c.tenant_id == tenant and c.kb_id == kb and c.doc_id not in hidden]
@@ -101,6 +105,8 @@ async def process(job, data, actor_id, synchronous=False):
                 raise DocumentError("access_revoked")
             if not await lookup.filter(status="indexing").delete():
                 raise DocumentError("interrupted")
+            if config.COURSE:
+                key = await course_search.add_document(kb, job.name, actor_id, chunks)
             await Document.create(tenant=tenant, kb_id=kb, doc_id=key, name=job.name,
                                   chunks=[c.model_dump() for c in chunks])
         return dict(id=key, name=job.name, status="ready", chunk_count=len(chunks), error_code=None)
@@ -121,8 +127,15 @@ async def discard(tenant, kb, key):
         return
     if not any(c.doc_id == key for c in await rows(tenant, kb)):
         raise HTTPException(404, "文档不存在")
-    await Document.update_or_create(tenant=tenant, kb_id=kb, doc_id=key,
-                                    defaults={"removed": True, "chunks": [], "name": ""})
+    async with in_transaction():
+        if config.COURSE:
+            await course.write("UPDATE knowledge_base SET document_count=GREATEST(0,document_count-1),"
+                               "chunk_count=GREATEST(0,chunk_count-(SELECT COUNT(*) FROM knowledge_chunk "
+                               "WHERE document_id=%s AND kb_id=%s)) WHERE id=%s", key, kb, kb)
+            await course.write("UPDATE knowledge_document SET parse_status='已移除' WHERE id=%s AND kb_id=%s",
+                               key, kb)
+        await Document.update_or_create(tenant=tenant, kb_id=kb, doc_id=key,
+                                        defaults={"removed": True, "chunks": [], "name": ""})
 
 
 def redacted(result, hidden):

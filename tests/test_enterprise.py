@@ -154,3 +154,30 @@ def test_rebuild_and_masking():
     assert all(c.kb_id=="enterprise" and c.tenant_id=="demo" for c in chunks)
     assert sum("[已隐藏]" in c.text for c in chunks)==1
     assert any("不属于免费保修" in c.text and "火灾" in c.text and "至第2页" in c.location for c in chunks)
+
+
+def test_course_table_scope(monkeypatch):
+    import asyncio
+    from backend.app import agent as graph
+    from backend.app.schemas import Identity
+    from backend.app.services import library
+
+    monkeypatch.setattr(config, "MODE", "course")
+    actor = Identity(tenant_id="demo", user_id="7", kb_ids=["207"])
+    rows, _ = parse_document("test.xlsx", book(), tenant_id="demo", kb_id="207")
+
+    async def scoped(tenant, kb):
+        assert (tenant, kb) == ("demo", "207")
+        return rows
+
+    monkeypatch.setattr(library, "rows", scoped)
+    work = graph.Work(request=dict(kb_id="207", actor=actor, request_id="course-xlsx"),
+                      online=False, tasks=["ERR-0099 影响采集吗？"], pending=[0])
+
+    async def run():
+        await graph.retrieve(work)
+        await graph.rerank(work)
+
+    asyncio.run(run())
+    assert work.exact == {0}
+    assert work.evidence == [rows[0]]

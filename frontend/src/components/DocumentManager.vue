@@ -86,7 +86,7 @@ function discard(item) {
 <template>
   <section class="panel">
     <h2>文档管理</h2>
-    <p v-if="mode !== 'local'" class="tip">本页只管理本地资料。远程模式请在知识中枢管理文档。</p>
+    <p v-if="mode !== 'local' && mode !== 'course'" class="tip">本页只管理本地资料。远程模式请在知识中枢管理文档。</p>
     <template v-else>
       <p class="tip">当前库 {{ kb || '未选择' }} · 在上方授权栏切换。支持 PDF、DOCX、XLSX、Markdown 和 TXT，最大 20 MiB。</p>
       <div class="acts">

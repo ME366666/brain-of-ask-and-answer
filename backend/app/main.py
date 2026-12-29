@@ -8,36 +8,32 @@ from tortoise import Tortoise
 
 from . import config
 from .models.document import DocumentJob
-from .api.documents import router as documents_router
 from .ai import semantic_gate
-from .api.diagnostics import router
-from .api.auth import router as auth_router
-from .api.members import router as members_router
-from .api.users import router as users_router
 from . import accounts
-from .api.chat import router as chat_router
-from .api.knowledge_bases import router as catalog_router
+from .api import collect
+from .common.exception_handler import setup_exceptions
 
 @asynccontextmanager
 async def lifespan(app):
-    await Tortoise.init(**config.orm_options(["backend.app.storage", "backend.app.accounts", "backend.app.models.knowledge_base",
-                                               "backend.app.models.document"]))
-    await Tortoise.generate_schemas(safe=True)
-    # Single-process local server: a previous worker cannot resume its in-memory upload.
-    await DocumentJob.filter(status__in=["parsing", "indexing"]).update(status="failed", error_code="interrupted")
+    from .settings import TORTOISE_ORM
+    await Tortoise.init(**TORTOISE_ORM)
     try:
+        await Tortoise.generate_schemas(safe=True)
+        if config.COURSE:
+            from .ai.local import segmenter
+            segmenter().initialize()
+            from .services.course import sync_catalog
+            await sync_catalog()
+        # A previous worker cannot resume its in-memory upload.
+        await DocumentJob.filter(status__in=["parsing", "indexing"]).update(status="failed", error_code="interrupted")
         yield
     finally:
         await Tortoise.close_connections()
 
 app = FastAPI(title="问答大脑 · T7-2", version="1.2.0", lifespan=lifespan)
-app.include_router(router)
-app.include_router(auth_router)
-app.include_router(members_router)
-app.include_router(users_router)
-app.include_router(catalog_router)
-app.include_router(chat_router)
-app.include_router(documents_router)
+app.include_router(collect())
+if config.COURSE:
+    setup_exceptions(app)
 
 
 @app.exception_handler(RequestValidationError)
@@ -58,9 +54,10 @@ async def health():
             "evidence_sufficiency": review and config.EVIDENCE_SUFFICIENCY,
             "hyde": config.HYDE_MODE if config.MODE == "local" and config.RETRIEVAL_ENGINE == "bge" else "off",
             "retrieval_engine": config.RETRIEVAL_ENGINE if config.MODE == "local" else config.MODE,
-            "vector_store": config.VECTOR_STORE if config.MODE == "local" and config.RETRIEVAL_ENGINE == "bge" else None,
+            "vector_store": config.VECTOR_STORE if config.COURSE or (config.MODE == "local" and config.RETRIEVAL_ENGINE == "bge") else None,
+            "embedding": ("text-embedding-v4" if config.EMBED_KEY else "demo-lexical" if config.DEMO_VECTORS else "bm25-only") if config.COURSE else None,
             "store": config.DB_URL.split(":")[0], "generation": config.GENERATION,
-            "model": config.MODEL if config.GENERATION == "deepseek" else None}
+            "model": config.MODEL if config.GENERATION != "extract" else None}
 
 web = config.ROOT / "backend/web"
 if (web / "index.html").exists():

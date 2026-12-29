@@ -37,7 +37,7 @@ async function change(kind) {
   notice.value = ''
   error.value = ''
   const id = target.value.trim(), kbId = kb.value.trim()
-  if (!kbId) { error.value = '请填写知识库编号，如 enterprise、hr 或 fixture'; return }
+  if (!kbId) { error.value = '请填写已启用的知识库编号'; return }
   if (!/^[a-f0-9]{32}$/.test(id)) { error.value = '请填写目标账号的 32 位小写十六进制 id'; return }
   const name = (bases.value.find(b => b.id === kbId) || {}).name || kbId
   busy.value = true
@@ -147,7 +147,7 @@ onMounted(load)
       <p class="tip">管理员或被授予 manage 的成员可操作。授权范围限同一租户的内置库和自建库。</p>
       <div class="row">
         <label>知识库编号
-          <input v-model="kb" list="kb-ids" :disabled="busy" placeholder="如 enterprise、hr 或 fixture" maxlength="80" />
+          <input v-model="kb" list="kb-ids" :disabled="busy" placeholder="选择或输入知识库编号" maxlength="80" />
           <datalist id="kb-ids">
             <option v-for="b in bases" :key="b.id" :value="b.id">{{ b.name }}</option>
           </datalist>

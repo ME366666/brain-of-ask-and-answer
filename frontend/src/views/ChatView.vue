@@ -16,7 +16,7 @@ const input = ref(''), rows = ref([]), busy = ref(false), error = ref('')
 const feed = ref(), side = ref(false), health = ref(null)
 
 const ready = computed(() => bases.value.length > 0)
-const samples = computed(() => kb.value === 'hr' ? [
+const samples = computed(() => kb.value === 'hr' || kb.value === '207' ? [
   '年休假需要提前几天申请？','请两天假需要谁审批？','漏打卡怎么补卡？','研发岗位试用期工资是多少？', ...(health.value?.agentic ? ['婚假有多少天？研发岗位试用期工资是多少？','病假需要哪些材料？申请病假要提前几天？'] : [])
 ] : kb.value==='enterprise' ? [
   'ERR-3011 的触发条件是什么？','NET 慢闪是什么意思？',
@@ -230,7 +230,7 @@ onUnmounted(() => {
         <h3>我的模型用量</h3>
         <p>当前可访问会话中最近 100 条问答，仅统计 V1.2 已保存记录。</p>
         <dl v-if="usage">
-          <div v-for="(item,k) in {'questions':'问答次数','calls':'DeepSeek 请求','tokens':'已结算 Token','avg_ms':'平均耗时（毫秒）','failures':'服务或预算异常'}" :key="k">
+          <div v-for="(item,k) in {'questions':'问答次数','calls':'生成与校验请求','tokens':'已结算 Token','avg_ms':'平均耗时（毫秒）','failures':'服务或预算异常'}" :key="k">
             <dt>{{item}}</dt><dd>{{usage[k]}}</dd>
           </div>
         </dl>
@@ -244,7 +244,7 @@ onUnmounted(() => {
           <option v-for="b in bases" :key="b.id" :value="b.id">{{b.name}}</option>
         </select>
         <span v-else>未获授权知识库</span>
-        <span class="state">{{health ? (health.search==='http' ? '接口联调' : health.search==='mock' ? '固定样本' : '本地检索') : '连接中'}} · {{health?.generation==='deepseek' ? 'DeepSeek Flash' : '原文摘录'}}</span>
+        <span class="state">{{health ? (health.search==='course' ? (health.embedding==='bm25-only' ? '课程库 · BM25' : '课程库 · 混合检索') : health.search==='http' ? '接口联调' : health.search==='mock' ? '固定样本' : '本地检索') : '连接中'}} · {{health?.model || '原文摘录'}}</span>
         <button class="usage-btn" v-if="health?.agentic" @click="showUsage">用量</button>
         <button class="act" :disabled="busy" @click="emit('admin',kb)">账号</button>
         <button class="act" @click="emit('logout')">退出</button>
@@ -278,7 +278,7 @@ onUnmounted(() => {
                 <div>{{s.detail}}</div>
               </li>
             </ol>
-            <small v-if="turn.result.agent">{{turn.result.agent.mode==='deepseek' ? 'DeepSeek · '+turn.result.agent.calls+' 次调用 · '+turn.result.agent.tokens+' Token' : '本地离线模式'}} · {{turn.result.request_id}}</small>
+            <small v-if="turn.result.agent">{{turn.result.agent.mode!=='extract' ? turn.result.agent.mode+' · '+turn.result.agent.calls+' 次调用 · '+turn.result.agent.tokens+' Token' : '本地离线模式'}} · {{turn.result.request_id}}</small>
           </details>
           <div class="answer"><template v-for="(part,n) in parts(turn.result)" :key="n"><button
             v-if="part.index!=null" class="link ref-link" :aria-label="'定位引用 '+part.text"
@@ -313,7 +313,7 @@ onUnmounted(() => {
           <textarea v-model="input" aria-label="输入问题" placeholder="输入问题，按 Enter 发送" maxlength="1000" rows="2" @keydown.enter.exact="e=>{if(!e.isComposing){e.preventDefault();submit(input)}}" />
           <button type="submit" :disabled="busy || !ready">{{busy?'处理中':'发送 ↑'}}</button>
         </form>
-        <small>{{health?.generation==='deepseek' ? '问题和命中片段将发往 DeepSeek，请勿输入敏感信息' : '本地摘录 · 不调用外部模型'}}</small>
+        <small>{{health?.generation==='qwen' ? '问题和候选片段将发往百炼，请勿输入敏感信息' : health?.generation==='deepseek' ? '问题和命中片段将发往 DeepSeek，请勿输入敏感信息' : '原文摘录'}}</small>
       </footer>
     </main>
   </div>

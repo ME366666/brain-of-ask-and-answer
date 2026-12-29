@@ -1,6 +1,7 @@
 from . import accounts
+from .common.auth import credentials
 from fastapi import Depends, HTTPException
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import HTTPAuthorizationCredentials
 from .schemas import Identity
 
 DEMO = {
@@ -9,7 +10,7 @@ DEMO = {
     "demo-other": Identity(tenant_id="other", user_id="guest", kb_ids=["sandbox"]),
 }
 LABELS = {"enterprise": "企业实训资料", "hr": "人事制度", "fixture": "流程样本 · 缺失天数", "sandbox": "隔离测试库"}
-security = HTTPBearer(auto_error=False)
+security = credentials
 
 async def current(auth: HTTPAuthorizationCredentials | None = Depends(security)) -> Identity:
     if accounts.ALLOW_DEMO and auth and auth.credentials in DEMO:

@@ -43,16 +43,19 @@ async def search(state: QAState):
     except (ValueError, OSError, httpx.HTTPError):
         return {"reason": "unavailable"}
 
-def rank(state: QAState):
+async def rank(state: QAState):
     try:
         if not state.get("rerank_enabled", True):
             from .ai import local
             hits = state["hits"]
             return {"evidence": local.rerank(state["resolved"], retrieval.rrf(hits),
                                              hits=hits, rerank_enabled=False)}
+        if config.DASH_ON:
+            from .ai.course_models import rerank
+            return {"evidence": await rerank(state["resolved"], retrieval.rrf(state["hits"]))}
         return {"evidence": retrieval.rerank(state["resolved"], state["hits"])}
     except Exception as exc:
-        if config.RETRIEVAL_ENGINE != "bge":
+        if not config.DASH_ON and config.RETRIEVAL_ENGINE != "bge":
             raise
         log.error("rerank failed: %s", type(exc).__name__)
         return {"evidence": [], "reason": "unavailable"}

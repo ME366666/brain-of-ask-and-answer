@@ -13,7 +13,7 @@ watch(token, () => {
 function headers(extra = {}, json = false) {
   return {
     ...(json ? { 'Content-Type': 'application/json' } : {}),
-    ...(token.value ? { Authorization: 'Bearer ' + token.value } : {}),
+    ...(token.value ? { token: token.value } : {}),
     ...extra,
   }
 }
@@ -36,7 +36,26 @@ async function send(path, options = {}) {
     failed.status = r.status
     throw failed
   }
-  return r
+  if (r.status === 204) return r
+  const mime = r.headers.get('content-type') || ''
+  if (path === 'chat/stream' && !mime.includes('application/json')) return r
+  const payload = await r.json()
+  signal.throwIfAborted()
+  if (typeof payload?.code !== 'string' || typeof payload.msg !== 'string') {
+    return { json: async () => payload }
+  }
+  if (payload.code !== '200') {
+    const status = Number(payload.code) || 500
+    if (status === 401 && !['auth/login', 'auth/register'].includes(path)) clear()
+    throw Object.assign(new Error(payload.msg), { status })
+  }
+  const data = payload.data
+  if (Array.isArray(data?.list) && typeof data.total === 'number') data.items = data.list
+  for (const user of [data, data?.user, ...(data?.items || [])]) {
+    if (user?.role === 'ADMIN') user.role = 'admin'
+    if (user?.role === 'USER') user.role = 'employee'
+  }
+  return { json: async () => data }
 }
 
 export async function get(path) { return (await send(path)).json() }

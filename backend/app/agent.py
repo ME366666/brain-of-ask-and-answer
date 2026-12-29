@@ -73,7 +73,7 @@ async def plan(w):
 def queries(w, i):
     task = w.tasks[i]
     if w.rounds == 1:
-        return list(dict.fromkeys(variants(task))) if config.MODE == "local" else [task]
+        return list(dict.fromkeys(variants(task))) if config.MODE in ("local", "course") else [task]
     if w.hint and i == w.pending[0]:
         rewritten = w.hint
     elif w.conflict:
@@ -109,7 +109,12 @@ async def retrieve(w):
 
     w.batches = {}
     rows = None
-    if config.MODE == "local" and (req["kb_id"] == "enterprise" or lookup == library.search):
+    # Avoid a second full course database read for ordinary semantic searches.
+    course_table = config.MODE == "course" and any(
+        tables.CODE.search(w.tasks[i]) or re.search("灯|闪|亮|灭|常绿|常红", w.tasks[i])
+        for i in w.pending
+    )
+    if course_table or (config.MODE == "local" and (req["kb_id"] == "enterprise" or lookup == library.search)):
         rows = await library.rows(actor.tenant_id, req["kb_id"])
     for i in w.pending:
         if rows is not None:
@@ -135,6 +140,9 @@ async def rerank(w):
             docs = tables.eligible(w.tasks[i], docs)
         if hits is None:
             chosen = docs
+        elif config.DASH_ON:
+            from .ai.course_models import rerank as remote_rerank
+            chosen = await remote_rerank(w.tasks[i], docs)
         elif config.MODE == "mock":
             chosen = retrieval.rerank(w.tasks[i], hits)
         else:
@@ -266,7 +274,7 @@ workflow = compile_agent()
 
 async def execute(initial, record):
     started = last = perf_counter()
-    w = Work(initial, config.GENERATION == "deepseek")
+    w = Work(initial, config.GENERATION != "extract")
     ids = {key: initial[key] for key in ("request_id", "session_id")}
     steps = []
     async for update in workflow.astream({"work": w}, stream_mode="updates"):

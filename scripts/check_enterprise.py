@@ -71,7 +71,7 @@ CASES = [
 
 
 def run(neural=False):
-    os.environ.update(QA_AGENTIC="on", SEARCH_MODE="local", ENTITY_REVIEW="rules", QA_ALLOW_DEMO="1",
+    os.environ.update(QA_PROFILE="offline", QA_AGENTIC="on", SEARCH_MODE="local", ENTITY_REVIEW="rules", QA_ALLOW_DEMO="1",
                       GENERATION_MODE="extract", VECTOR_STORE="sqlite", DB_URL="sqlite://:memory:",
                       RETRIEVAL_ENGINE="bge" if neural else "baseline", HYDE_MODE="qwen" if neural else "off",
                       LANGSMITH_TRACING="false", LANGCHAIN_TRACING_V2="false")

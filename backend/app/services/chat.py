@@ -4,7 +4,9 @@ import logging
 from anyio import CancelScope
 from fastapi import HTTPException
 
-from .. import storage
+from .. import config, storage
+from . import course
+from tortoise.transactions import in_transaction
 from ..graph import events
 from ..identity import authorize, current
 from .library import removed
@@ -41,9 +43,12 @@ async def checked_events(state, run, auth):
 async def interrupted(state):
     # Never store an unverified draft or partial answer.
     with CancelScope(shield=True):
-        await storage.Turn.get_or_create(
-            request_id=state["request_id"],
-            defaults={"session_id": state["session_id"], "question": state["question"],
-                      "result": {"request_id": state["request_id"], "session_id": state["session_id"],
-                                 "answer": "本轮已中断，请重试。", "status": "interrupted",
-                                 "trace": [], "rounds": 1, "citations": []}})
+        async with in_transaction():
+            turn, created = await storage.Turn.get_or_create(
+                request_id=state["request_id"],
+                defaults={"session_id": state["session_id"], "question": state["question"],
+                          "result": {"request_id": state["request_id"], "session_id": state["session_id"],
+                                     "answer": "本轮已中断，请重试。", "status": "interrupted",
+                                     "trace": [], "rounds": 1, "citations": []}})
+            if config.COURSE and created:
+                await course.record(turn.question, turn.result)

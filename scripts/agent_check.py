@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     neural = "--neural" in sys.argv
-    os.environ.update(SEARCH_MODE="local", GENERATION_MODE="extract", QA_ALLOW_DEMO="1",
+    os.environ.update(QA_PROFILE="offline", SEARCH_MODE="local", GENERATION_MODE="extract", QA_ALLOW_DEMO="1",
                       QA_AGENTIC="on", VECTOR_STORE="sqlite", DB_URL="sqlite://:memory:",
                       ENTITY_REVIEW="rules", RETRIEVAL_ENGINE="bge" if neural else "baseline",
                       HYDE_MODE="qwen" if neural else "off", LANGSMITH_TRACING="false",

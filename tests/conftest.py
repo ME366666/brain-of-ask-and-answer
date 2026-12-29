@@ -8,7 +8,7 @@ if os.name == "nt" and importlib.util.find_spec("duckdb"):
 
 import pytest
 from fastapi.testclient import TestClient
-os.environ.update(VECTOR_STORE="sqlite", EVALUATION_TOKEN="", EVALUATION_KBS="fixture", GENERATION_MODE="extract", DB_URL="sqlite://:memory:", SEARCH_MODE="local", TASK1_KB_MAP='{"demo":{"hr":"00000000-0000-4000-8000-000000000001"}}')
+os.environ.update(QA_PROFILE="offline", VECTOR_STORE="sqlite", EVALUATION_TOKEN="", EVALUATION_KBS="fixture", GENERATION_MODE="extract", DB_URL="sqlite://:memory:", SEARCH_MODE="local", TASK1_KB_MAP='{"demo":{"hr":"00000000-0000-4000-8000-000000000001"}}')
 from backend.app.main import app
 
 @pytest.fixture(scope="module")
