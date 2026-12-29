@@ -1,13 +1,14 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import {
-  BookOpen, Check, ChevronDown, Folder, FolderOpen, LogOut, MessageSquare,
+  BookOpen, Check, ChevronDown, Folder, FolderOpen, LogOut,
   PanelLeft, Search, SquarePen, X
 } from 'lucide-vue-next'
 import { profile } from '../auth.js'
+import SessionRow from './SessionRow.vue'
 
 const props = defineProps(['bases', 'kb', 'history', 'sid', 'side', 'busy'])
-const emit = defineEmits(['reset', 'select', 'open', 'toggle', 'close', 'logout', 'admin'])
+const emit = defineEmits(['reset', 'select', 'open', 'delete', 'toggle', 'close', 'logout', 'admin'])
 const search = ref(''), finder = ref(), field = ref()
 const showLibraries = ref(true), showRecent = ref(true)
 const filtered = computed(() => {
@@ -40,7 +41,7 @@ function choose(item) {
   emit('open', item)
 }
 function shortcut(e) {
-  if (e.key === 'Escape') emit('close')
+  if (e.key === 'Escape' && !document.querySelector('dialog[open]')) emit('close')
   if (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey) && !e.isComposing) {
     e.preventDefault()
     find()
@@ -78,10 +79,10 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
       </button>
       <nav aria-label="最近会话" v-show="showRecent">
         <p class="hint" v-if="!history.length">暂无会话记录</p>
-        <button class="side-row" v-for="s in history" :key="s.id" :class="{selected:sid===s.id}"
-          :disabled="busy" :title="s.title + ' · ' + library(s.kb_id)" @click="emit('open',s)">
-          <MessageSquare /><span class="truncate">{{ s.title }}</span><time>{{ when(s.created) }}</time>
-        </button>
+        <SessionRow v-for="s in history" :key="s.id" :item="s" :library="library(s.kb_id)"
+                    :current="sid===s.id" :busy="busy" @open="emit('open',s)" @delete="emit('delete',s)">
+          <time>{{ when(s.created) }}</time>
+        </SessionRow>
       </nav>
     </div>
     <div class="identity">
@@ -102,9 +103,10 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
     </div>
     <div class="finder-list">
       <p v-if="!filtered.length" class="hint">{{ history.length ? '没有找到匹配的会话' : '暂无会话记录' }}</p>
-      <button v-for="s in filtered" :key="s.id" class="side-row" @click="choose(s)">
-        <MessageSquare /><span class="truncate">{{ s.title }}</span><small>{{ library(s.kb_id) }}</small>
-      </button>
+      <SessionRow v-for="s in filtered" :key="s.id" :item="s" :library="library(s.kb_id)"
+                  :current="sid===s.id" :busy="busy" @open="choose" @delete="emit('delete',s)">
+        <small>{{ library(s.kb_id) }}</small>
+      </SessionRow>
     </div>
   </dialog>
 </template>

@@ -56,7 +56,7 @@ button.link:not(:disabled):hover { background:none; text-decoration:underline; t
 .side-row { display:flex; align-items:center; width:100%; min-height:37px; padding:7px 10px; text-align:left; gap:11px; font-size:14px }
 .side-row + .side-row { margin-top:2px }
 .side-row svg { width:17px; height:17px; color:var(--secondary) }
-.side-row.selected { background:var(--selected); font-weight:500 }
+.side-row.selected,.session-row.selected { background:var(--selected); font-weight:500 }
 .side-row .check { width:15px; margin-left:auto }
 .commands .side-row svg { width:18px; height:18px; color:var(--text) }
 kbd { font:12px "Segoe UI",sans-serif; margin-left:auto; color:var(--muted); letter-spacing:.15px }
@@ -67,6 +67,16 @@ kbd { font:12px "Segoe UI",sans-serif; margin-left:auto; color:var(--muted); let
 }
 .section-title[aria-expanded=false] svg { transform:rotate(-90deg) }
 .hint { color:var(--muted); font-size:13px; padding:8px 10px }
+.session-row { display:flex; align-items:center; border-radius:8px; margin-bottom:2px }
+.session-row .side-row { min-width:0; flex:1; padding-right:5px }
+.session-row .delete-session { color:var(--muted) }
+.session-row .delete-session svg { width:15px; height:15px }
+.session-row .delete-session:not(:disabled):hover,.session-row .delete-session:focus-visible {
+  background:var(--error-bg); color:var(--danger)
+}
+@media (pointer:coarse) {
+  .session-row .delete-session { width:40px; height:40px }
+}
 .side-scroll nav .side-row { font-size:13px; min-height:35px; gap:9px }
 .side-scroll nav .side-row svg { width:15px; height:15px; color:var(--muted) }
 time,.finder-list small { font-size:12px; color:var(--muted); margin-left:auto; white-space:nowrap }
