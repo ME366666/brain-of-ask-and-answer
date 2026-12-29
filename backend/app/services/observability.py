@@ -36,7 +36,7 @@ class Run:
             self.attempts[-1].contexts = [context(c) for c in state["evidence"]]
 
     def finish(self, result: Result, state: QAState, latency_ms: int):
-        online = config.online_for(state["kb_id"])
+        online = config.request_online(state)
         search = config.MODE
         if config.course_hub_id(state["actor"].tenant_id, state["kb_id"]):
             search = "http"

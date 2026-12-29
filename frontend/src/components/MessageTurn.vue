@@ -3,8 +3,8 @@ import { ref } from 'vue'
 import { Check, ChevronDown, ChevronRight, Copy, FileText, MessageSquarePlus, ThumbsDown, ThumbsUp } from 'lucide-vue-next'
 import PixelBot from './PixelBot.vue'
 
-defineProps(['turn', 'steps', 'labels'])
-const emit = defineEmits(['source','rate'])
+defineProps(['turn', 'steps', 'labels', 'busy', 'currentMode'])
+const emit = defineEmits(['source','rate','offline'])
 const copyNotice = ref('')
 async function copy(text) {
   try {
@@ -27,6 +27,7 @@ function parts(result) {
     <div class="question">{{turn.question}}</div>
     <h3><PixelBot />问答大脑
       <small role="status" :class="{working:turn.progress}">{{turn.progress || (turn.result.agent?.outcome==='clarify' ? '需要澄清' : turn.result.agent?.outcome==='partial' ? '部分回答' : labels[turn.result.status])}}</small>
+      <span class="mode-label" v-if="turn.result.agent">{{ {deepseek:'DeepSeek', extract:'离线模式', qwen:'百炼'}[turn.result.agent.mode] }}</span>
     </h3>
     <details class="agent-log" v-if="turn.result.agent || turn.live?.length" :open="!!turn.progress">
       <summary><ChevronRight :size="15" />智能体执行过程
@@ -44,6 +45,8 @@ function parts(result) {
     <div class="answer"><template v-for="(part,n) in parts(turn.result)" :key="n"><button
       v-if="part.index!=null" class="link ref-link" :aria-label="'定位引用 '+part.text"
       @click="emit('source',turn,part.index,true)">{{part.text}}</button><template v-else>{{part.text}}</template></template></div>
+    <button v-if="turn.result.agent?.mode==='deepseek' && ['unavailable','timeout','budget'].includes(turn.result.status) && currentMode==='deepseek'"
+      class="link mode-fallback" :disabled="busy" @click="emit('offline')">切换到离线模式</button>
     <button class="cite" v-for="(c,j) in turn.result.citations" :key="j" @click="emit('source',turn,j)" :aria-expanded="turn.show===j">
       <FileText :size="16" /><span>[{{ j+1 }}] {{ c.title }} · {{ c.location || '无法定位' }}</span>
       <small>{{ turn.show===j?'收起':'查看原文' }}</small><ChevronDown :size="14"/>

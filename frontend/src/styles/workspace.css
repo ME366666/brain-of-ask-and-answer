@@ -131,7 +131,7 @@ time,.finder-list small { font-size:12px; color:var(--muted); margin-left:auto; 
 .model-info {
   position:absolute; right:0; bottom:calc(100% + 9px); z-index:3; font-size:13px;
   background:var(--page); border:1px solid var(--line); border-radius:15px;
-  padding:15px; width:min(275px,calc(100vw - 100px)); box-shadow:0 8px 28px #0002;
+  padding:7px; width:min(275px,calc(100vw - 84px)); box-shadow:0 8px 28px #0002;
 }
 .model-info p { margin:6px 0; color:var(--secondary) }
 .model-info small,.privacy { color:var(--muted); font-size:12px }
@@ -141,3 +141,12 @@ time,.finder-list small { font-size:12px; color:var(--muted); margin-left:auto; 
 .send:not(:disabled):hover { background:var(--text); opacity:.86 }
 .spin { animation:rotate .9s linear infinite }
 @keyframes rotate { to { transform:rotate(360deg) } }
+.model-info .mode-title { display:block; padding:5px 10px 7px }
+.mode-option { display:flex; align-items:center; text-align:left; gap:10px; width:100%; padding:10px; border-radius:10px; line-height:1.6 }
+.mode-option span { flex:1; font-weight:550 }
+.mode-option small { display:block; font-weight:400 }
+.mode-option[aria-pressed=true] { background:var(--tint); color:var(--accent) }
+.mode-option:disabled { opacity:.65; cursor:not-allowed }
+.mode-label { border:1px solid var(--line); border-radius:6px; color:var(--secondary); font-size:11px; font-weight:400; padding:1px 6px }
+.mode-fallback { margin-top:8px }
+.turn h3 { flex-wrap:wrap }

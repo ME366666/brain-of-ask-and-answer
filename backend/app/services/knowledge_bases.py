@@ -24,8 +24,10 @@ async def visible(actor):
     for key in BUILTINS.get(actor.tenant_id, set()):
         catalog[key] = {"id": key, "name": LABELS[key], "description": ""}
     for key, item in catalog.items():
-        if key == config.ENTERPRISE_ID or (config.BGE_COURSE and not config.online_for(key)):
+        if (key == config.ENTERPRISE_ID or config.BGE_COURSE) and not config.online_for(key):
             item["local_only"] = True
+        if key == config.ENTERPRISE_ID and config.online_for(key):
+            item["description"] = item["description"].removesuffix(" · 限本地处理")
     return [catalog[key] for key in actor.kb_ids if key in catalog]
 
 

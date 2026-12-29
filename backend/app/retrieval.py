@@ -71,12 +71,12 @@ def rrf(hits: SearchOut) -> list[Chunk]:
                 chunks[key] = Chunk(**h.model_dump(exclude={"score", "rank"}))
     return [chunks[k] for k in sorted(chunks, key=lambda k: -scores[k])]
 
-def rerank(query: str, hits: SearchOut) -> list[Chunk]:
+def rerank(query: str, hits: SearchOut, *, online=None) -> list[Chunk]:
     candidates = rrf(hits)
     if config.MODE == "mock":
         topic = mock_search.intent(query)
         return [c for c in candidates if topic and mock_search.INDEX.get(c.chunk_id) == topic][:2]
-    return local.rerank(query, candidates, hits=hits)
+    return local.rerank(query, candidates, hits=hits, online=online)
 
 
 def fused(channels):

@@ -130,9 +130,13 @@ def test_new_library_and_access_revocation(client):
     assert client.post("/api/chat",headers=auth,json=q).status_code==403
 
 
-def test_enterprise_stays_local_even_in_online_mode(client,monkeypatch):
+@pytest.mark.parametrize("global_mode", [False, True])
+def test_enterprise_generation_policy(client, monkeypatch, global_mode):
     from backend.app import deepseek
     monkeypatch.setattr(config, "GENERATION","deepseek")
+    monkeypatch.setattr(config, "BGE_COURSE", global_mode)
+    monkeypatch.setattr(config, "DEEPSEEK_KBS", {"*"})
+    monkeypatch.setattr(config, "API_KEY", "mock")
     seen=[]
     async def draft(q,docs,budget):
         assert len(docs)==1 and "ERR-3011" in docs[0].text
@@ -145,7 +149,10 @@ def test_enterprise_stays_local_even_in_online_mode(client,monkeypatch):
     monkeypatch.setattr(deepseek,"audit",audit)
     reply=client.post("/api/chat",json={"kb_id":"enterprise","question":"ERR-3011 是什么？"}).json()
     assert reply["status"]=="answered" and "RS485 通信超时" in reply["answer"]
-    assert seen == [] and reply["agent"]["mode"] == "extract"
+    if global_mode:
+        assert seen == ["draft", "audit"] and reply["agent"]["mode"] == "deepseek"
+    else:
+        assert seen == [] and reply["agent"]["mode"] == "extract"
     assert reply["agent"]["calls"] == 0
 
 
@@ -195,3 +202,18 @@ def test_dual_deepseek_requires_explicit_public_library(monkeypatch):
     assert config.online_for("210")
     monkeypatch.setattr(config, "API_KEY", "")
     assert not config.online_for("210")
+
+
+def test_all_dual_libraries_use_deepseek(monkeypatch):
+    monkeypatch.setattr(config, "BGE_COURSE", True)
+    monkeypatch.setattr(config, "DEEPSEEK_KBS", {"*"})
+    monkeypatch.setattr(config, "ENTERPRISE_ID", "209")
+    monkeypatch.setattr(config, "API_KEY", "mock")
+    monkeypatch.setattr(config, "GENERATION", "deepseek")
+    assert all(config.online_for(k) for k in ("206", "207", "208", "209", "917"))
+    assert not config.online_for(None)
+    monkeypatch.setattr(config, "API_KEY", "")
+    assert not config.online_for("209")
+    monkeypatch.setattr(config, "API_KEY", "mock")
+    monkeypatch.setattr(config, "GENERATION", "extract")
+    assert not config.online_for("206")

@@ -20,6 +20,7 @@ def test_seed_is_fresh_and_repeatable(tmp_path):
         env = dotenv_values(root / ".env.course")
         assert env["COURSE_ONLINE"] == "0" and not env["DASHSCOPE_API_KEY"]
         assert env["COURSE_DEMO_VECTORS"] == "1"
+        assert env["QA_DEEPSEEK_KBS"] == "206,207,208"
         assert env["SEARCH_MODE"] == "course" and json.loads(env["TASK1_KB_MAP"]) == {}
         assert env["TASK1_URL"] == "http://127.0.0.1:8010"
         envs.append(env)

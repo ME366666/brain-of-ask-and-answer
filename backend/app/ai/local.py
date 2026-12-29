@@ -219,9 +219,11 @@ def rank_candidates(question: str, candidates: list[Chunk], *, hits: SearchOut |
     return [c for _, c in ranked]
 
 
-def rerank(question: str, candidates: list[Chunk], *, hits: SearchOut | None = None, rerank_enabled=True) -> list[Chunk]:
+def rerank(question: str, candidates: list[Chunk], *, hits: SearchOut | None = None, rerank_enabled=True, online=None) -> list[Chunk]:
     ranked = rank_candidates(question, candidates, hits=hits) if rerank_enabled else candidates
-    limit = 2 if ranked and config.online_for(ranked[0].kb_id) else 1
+    if online is None:
+        online = ranked and config.online_for(ranked[0].kb_id)
+    limit = 2 if online else 1
     if hits is not None and config.RETRIEVAL_ENGINE == "bge" and config.MODE == "local":
         from . import semantic_gate, relevance, sufficiency
         if semantic_gate.enabled():

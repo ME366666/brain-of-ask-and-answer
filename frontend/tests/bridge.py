@@ -26,6 +26,16 @@ with tempfile.TemporaryDirectory() as temp, TestClient(app) as client:
 
     for line in sys.stdin:
         req = json.loads(line)
+        if req["url"] == "fixture-model":
+            # All provider calls fail locally. Exercise the actual failure and recovery UI.
+            from backend.app import deepseek
+            async def unavailable(*args, **kwargs):
+                raise deepseek.ModelFailure("model_unavailable")
+            deepseek.complete = unavailable
+            config.GENERATION = "deepseek"
+            config.API_KEY = "mock"
+            print(json.dumps(dict(id=req["id"], status=204, body="")), flush=True)
+            continue
         if req["url"] in ("fixture-grant", "fixture-revoke"):
             client.portal.call(grant if req["url"] == "fixture-grant" else revoke, req["uid"])
             print(json.dumps(dict(id=req["id"], status=204, body="")), flush=True)

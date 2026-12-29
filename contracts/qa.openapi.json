@@ -1357,6 +1357,21 @@
       },
       "Ask": {
         "properties": {
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "deepseek",
+                  "extract"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
           "kb_id": {
             "type": "string",
             "maxLength": 80,

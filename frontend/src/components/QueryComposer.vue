@@ -1,9 +1,9 @@
 <script setup>
 import { computed, ref, nextTick, watch, onMounted, onUnmounted } from 'vue'
-import { ArrowUp, BookOpen, ChevronDown, Layers3, LoaderCircle, X } from 'lucide-vue-next'
+import { Check, Cloud, HardDrive, ArrowUp, BookOpen, ChevronDown, Layers3, LoaderCircle, X } from 'lucide-vue-next'
 
-const props = defineProps(['bases', 'kb', 'busy', 'health', 'error'])
-const emit = defineEmits(['select', 'send', 'dismiss'])
+const props = defineProps(['bases', 'kb', 'busy', 'health', 'error', 'mode', 'online'])
+const emit = defineEmits(['select', 'send', 'dismiss', 'mode'])
 const input = defineModel({ type: String, required: true })
 const area = ref(), info = ref(), details = ref(false)
 const selected = computed(() => props.bases.find(b => b.id === props.kb))
@@ -13,9 +13,15 @@ const engine = computed(() => {
   if (data.search === 'course') return '课程知识库'
   return { http: '知识中枢', mock: '固定样本', local: '本地检索' }[data.search] || '知识检索'
 })
-const model = computed(() => props.health?.model || '原文摘录')
+const model = computed(() => props.mode === 'extract' ? '离线模式' :
+  props.mode === 'deepseek' ? 'DeepSeek Flash' : props.health?.model)
+function choose(mode) {
+  details.value = false
+  emit('mode', mode)
+}
+watch(() => props.busy, () => { details.value = false })
 const notice = computed(() => {
-  if (props.health?.generation === 'deepseek') return '问题和命中片段将发往 DeepSeek，请勿输入敏感信息'
+  if (props.mode === 'deepseek') return '问题和命中片段可能发送至 DeepSeek 并计费，请勿提交受限资料'
   if (props.health?.generation === 'qwen') return '问题和候选片段将发往百炼，请勿输入敏感信息'
   return ''
 })
@@ -58,14 +64,25 @@ defineExpose({focus: () => area.value?.focus()})
           </select>
         </label>
         <div class="model" ref="info" @keydown.esc="details=false" @focusout="e=>{if(!info?.contains(e.relatedTarget)) details=false}">
-          <button type="button" class="model-btn" title="查看当前检索和生成模式"
+          <button type="button" class="model-btn" title="切换回答模式" :disabled="busy"
             :aria-expanded="details" @click="details=!details">
             <Layers3 :size="16" /><span class="truncate">{{ model }}</span><ChevronDown :size="14"/>
           </button>
           <div class="model-info" v-if="details">
-            <strong>{{ engine }}</strong>
-            <p>{{ model==='原文摘录' ? '从检索到的知识片段中摘录原文，点击引用可核对出处。' : '由 ' + model + ' 根据检索结果整理回答，点击引用可核对出处。' }}</p>
-            <small>Enter 发送 · Shift + Enter 换行</small>
+            <small class="mode-title">{{engine}} · 回答模式</small>
+            <div v-if="mode !== 'qwen'" role="group" aria-label="选择回答模式">
+              <button type="button" class="mode-option" :aria-pressed="mode==='deepseek'"
+                :disabled="!online" @click="choose('deepseek')">
+                <Cloud :size="17"/><span>DeepSeek Flash<small>{{online ? '在线规划、生成与复核' :
+                  health?.deepseek_available ? '当前知识库仅允许离线' : '服务端未启用或未配置密钥'}}</small></span>
+                <Check v-if="mode==='deepseek'" :size="16"/>
+              </button>
+              <button type="button" class="mode-option" :aria-pressed="mode==='extract'" @click="choose('extract')">
+                <HardDrive :size="17"/><span>离线模式<small>按原文摘录，不调用 DeepSeek</small></span>
+                <Check v-if="mode==='extract'" :size="16"/>
+              </button>
+            </div>
+            <p v-else>当前服务使用百炼检索与生成。</p>
           </div>
         </div>
         <button type="submit" class="send" :class="{filled:input.trim()}" :disabled="busy || !selected"

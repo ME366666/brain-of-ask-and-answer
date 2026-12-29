@@ -40,8 +40,23 @@ function selectBase(id) {
   kb.value = id
   reset()
 }
-const activeHealth = computed(() => bases.value.find(b => b.id === kb.value)?.local_only
-  ? {...health.value, generation: 'extract', model: null} : health.value)
+const preferenceKey = computed(() => profile.value?.id == null ? '' :
+  'qa.mode.' + JSON.stringify([profile.value.tenant_id,profile.value.id,profile.value.username]))
+const preference = ref('deepseek')
+watch(preferenceKey, key => {
+  preference.value = key && localStorage.getItem(key) === 'extract' ? 'extract' : 'deepseek'
+}, { immediate: true })
+const restricted = computed(() => bases.value.find(b => b.id === kb.value)?.local_only === true)
+const canUseDeepSeek = computed(() => !!health.value?.deepseek_available && !restricted.value)
+const mode = computed(() => health.value?.generation === 'qwen' ? 'qwen'
+  : canUseDeepSeek.value ? preference.value : 'extract')
+function chooseMode(value) {
+  if (busy.value || (value === 'deepseek' && !canUseDeepSeek.value)) return
+  preference.value = value
+  if (preferenceKey.value) localStorage.setItem(preferenceKey.value, value)
+  error.value = ''
+  nextTick(() => composer.value?.focus())
+}
 const ready = computed(() => bases.value.length > 0)
 const samples = computed(() => kb.value === 'hr' || kb.value === '207' ? [
   '年休假需要提前几天申请？','请两天假需要谁审批？','漏打卡怎么补卡？','研发岗位试用期工资是多少？', ...(health.value?.agentic ? ['婚假有多少天？研发岗位试用期工资是多少？','病假需要哪些材料？申请病假要提前几天？'] : [])
@@ -113,7 +128,7 @@ async function submit(q) {
   const turn=rows.value.at(-1)
   scroll()
   try {
-    await ask({kb_id:kb.value, question, session_id:sid.value}, (kind, payload) => {
+    await ask({kb_id:kb.value, question, session_id:sid.value, mode:mode.value==='qwen' ? undefined : mode.value}, (kind, payload) => {
       if (rows.value.at(-1) !== turn) return
       if (kind==='progress') {
         if (payload.detail) (turn.live ??= []).push(payload)
@@ -264,11 +279,12 @@ onUnmounted(() => {
       </header>
       <section class="feed" v-show="rows.length" ref="feed" aria-label="对话记录">
         <MessageTurn v-for="(turn,i) in rows" :key="i" :turn="turn" :steps="steps" :labels="labels"
-          @rate="rate" @source="source" />
+          @rate="rate" @source="source" :busy="busy" :current-mode="mode" @offline="chooseMode('extract')" />
       </section>
       <WelcomePanel :empty="!rows.length" :kb="kb" :ready="ready" :samples="samples" :busy="busy"
         @ask="submit" @refresh="loadAccess()">
-        <QueryComposer ref="composer" v-model="input" :bases="bases" :kb="kb" :busy="busy" :health="activeHealth"
+        <QueryComposer ref="composer" v-model="input" :bases="bases" :kb="kb" :busy="busy" :health="health"
+          :mode="mode" :online="canUseDeepSeek" @mode="chooseMode"
           :error="error" @select="selectBase" @send="submit" @dismiss="error=''" />
       </WelcomePanel>
     </main>

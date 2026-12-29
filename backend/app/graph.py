@@ -49,11 +49,11 @@ async def rank(state: QAState):
             from .ai import local
             hits = state["hits"]
             return {"evidence": local.rerank(state["resolved"], retrieval.rrf(hits),
-                                             hits=hits, rerank_enabled=False)}
+                                             hits=hits, rerank_enabled=False, online=config.request_online(state))}
         if config.DASH_ON:
             from .ai.course_models import rerank
             return {"evidence": await rerank(state["resolved"], retrieval.rrf(state["hits"]))}
-        return {"evidence": retrieval.rerank(state["resolved"], state["hits"])}
+        return {"evidence": retrieval.rerank(state["resolved"], state["hits"], online=config.request_online(state))}
     except Exception as exc:
         if not config.DASH_ON and config.RETRIEVAL_ENGINE != "bge":
             raise
@@ -71,7 +71,7 @@ async def generate(state: QAState):
     evidence = state["evidence"]
     if not evidence:
         return {"draft": "", "claims": []}
-    if not config.online_for(state.get("kb_id")):
+    if not config.request_online(state):
         draft = await generation.chain.ainvoke(evidence)
         size = len(draft)
         if size > config.ROUND_LIMIT or state["used"] + size > config.TOTAL_LIMIT:
@@ -91,7 +91,7 @@ async def generate(state: QAState):
 
 
 async def verify(state: QAState):
-    if not config.online_for(state.get("kb_id")):
+    if not config.request_online(state):
         passed = validation.supported(state["draft"], state["evidence"])
         return {"verified": passed, "answer": state["draft"] if passed else ""}
 
@@ -170,5 +170,5 @@ async def events(initial: QAState, record=None):
         record.finish(result, state, round(1000 * (perf_counter() - started)))
     log.info("request=%s status=%s cause=%s mode=%s usage=%d rounds=%d trace=%s",
              result.request_id, result.status, state.get("failure") or result.status,
-             config.GENERATION, state["used"], result.rounds, ",".join(trace))
+             state.get("mode", config.GENERATION), state["used"], result.rounds, ",".join(trace))
     yield "result", result

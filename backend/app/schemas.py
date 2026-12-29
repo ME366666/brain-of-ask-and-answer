@@ -11,6 +11,7 @@ class Identity(DTO):
     kb_ids: list[str]
 
 class Ask(DTO):
+    mode: Literal["deepseek", "extract"] | None = None
     kb_id: str = Field(min_length=1, max_length=80)
     question: str = Field(min_length=1, max_length=1000)
     session_id: str | None = Field(default=None, min_length=1, max_length=64)
@@ -71,6 +72,7 @@ class Result(DTO):
     trace: list[str]
 
 class QAState(TypedDict, total=False):
+    mode: str
     managed_corpus: bool
     rerank_enabled: bool
     actor: Identity

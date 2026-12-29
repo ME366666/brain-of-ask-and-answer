@@ -148,3 +148,60 @@ def test_absolute_call_cap(monkeypatch):
         assert budget.calls==len(calls)==6
 
     asyncio.run(run())
+
+
+def test_switch_mode_and_history(client, monkeypatch):
+    calls = provider(monkeypatch, [{"claims": [CLAIM]}, {"supported": True}])
+    first = ask(client, "年假如何申请？", "fixture", mode="extract")
+    assert first["agent"]["mode"] == "extract" and not calls
+    sid = first["session_id"]
+    from backend.app import storage
+    from functools import partial
+    assert client.portal.call(partial(storage.recent_context, sid, online=True)) == ""
+    second = ask(client, "年假如何申请？", "fixture", session_id=sid, mode="deepseek")
+    assert second["status"] == "answered" and len(calls) == 2
+    last = ask(client, "年假如何申请？", "fixture", session_id=sid, mode="extract")
+    assert last["agent"]["calls"] == 0 and len(calls) == 2
+    history = client.get(f"/api/sessions/{sid}/messages").json()
+    assert [t["result"]["agent"]["mode"] for t in history] == ["extract","deepseek","extract"]
+
+
+def test_reject_invalid_or_unauthorized_modes_before_session_creation(client, monkeypatch):
+    calls = provider(monkeypatch, [])
+    monkeypatch.setattr(config, "BGE_COURSE", True)
+    monkeypatch.setattr(config, "DEEPSEEK_KBS", {"207"})
+    body = {"question":"年假如何申请？", "kb_id":"fixture"}
+    before = client.get("/api/sessions").json()
+    for mode, code in [("deepseek",409),("unknown",422)]:
+        for url in ("/api/chat","/api/chat/stream"):
+            assert client.post(url, json=dict(body, mode=mode)).status_code == code
+    assert client.get("/api/sessions").json() == before
+    assert not calls
+
+
+def test_concurrent_modes_are_isolated(client, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    calls = provider(monkeypatch, [{"claims": [CLAIM]}, {"supported": True}])
+    started, release = Event(), Event()
+    draft = deepseek.draft
+
+    async def pending(*args):
+        import asyncio
+        started.set()
+        assert await asyncio.to_thread(release.wait, 8)
+        return await draft(*args)
+
+    monkeypatch.setattr(deepseek, "draft", pending)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(ask, client, "年假如何申请？", "fixture", mode="deepseek")
+        try:
+            assert started.wait(8)
+            r = client.post("/api/chat/stream", headers={"Authorization":"Bearer demo-bob"},
+                            json={"question":"婚假有多少天？","kb_id":"hr","mode":"extract"})
+            assert "event: done" in r.text and '"mode": "extract"' in r.text
+            assert not calls
+        finally:
+            release.set()
+        assert future.result()["agent"]["mode"] == "deepseek"
+    assert len(calls) == 2

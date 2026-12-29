@@ -152,7 +152,7 @@ async def rerank(w):
         elif config.MODE == "mock":
             chosen = retrieval.rerank(w.tasks[i], hits)
         else:
-            chosen = await asyncio.to_thread(retrieval.local.rerank, w.tasks[i], docs, hits=hits)
+            chosen = await asyncio.to_thread(retrieval.local.rerank, w.tasks[i], docs, hits=hits, online=w.online)
         if chosen:
             w.found[i] = chosen
             # Check for a contradictory copy even when the ranker retained only one source.
@@ -280,7 +280,7 @@ workflow = compile_agent()
 
 async def execute(initial, record):
     started = last = perf_counter()
-    w = Work(initial, config.online_for(initial["kb_id"]))
+    w = Work(initial, config.request_online(initial))
     ids = {key: initial[key] for key in ("request_id", "session_id")}
     steps = []
     async for update in workflow.astream({"work": w}, stream_mode="updates"):

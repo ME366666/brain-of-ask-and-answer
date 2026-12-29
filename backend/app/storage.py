@@ -38,7 +38,7 @@ async def load_session(actor: Identity, sid: str):
         raise HTTPException(404, "会话不存在或已无权限")
     return session
 
-async def recent_context(sid: str, hub_base: str | None = None) -> str:
+async def recent_context(sid: str, hub_base: str | None = None, *, online=False) -> str:
     """中断记录保留在时间线，但不占用四轮追问窗口。"""
     recent = []
     query = Turn.filter(session_id=sid)
@@ -51,6 +51,9 @@ async def recent_context(sid: str, hub_base: str | None = None) -> str:
             # Do not forward a previous library's questions after a mapping change.
             if status != "answered" or turn.result.get("_hub_base") != hub_base:
                 return history_context(recent)
+            # Offline questions must never become implicit input to an online request.
+            if online and (turn.result.get("agent") or {}).get("mode", turn.result.get("_mode")) != config.GENERATION:
+                return history_context(recent)
             recent.append(turn)
             if len(recent) == 4:
                 break
@@ -62,6 +65,11 @@ async def recent_context(sid: str, hub_base: str | None = None) -> str:
 
 async def prepare(actor: Identity, ask: Ask):
     authorize(actor, ask.kb_id)
+    online = ask.mode != "extract" and config.online_for(ask.kb_id)
+    if ask.mode == "deepseek" and (not online or config.GENERATION != "deepseek" or not config.API_KEY):
+        raise HTTPException(409, "此知识库当前无法使用 DeepSeek，请切换到离线模式。")
+    if ask.mode == "extract" and config.DASH_ON:
+        raise HTTPException(409, "百炼检索环境不支持离线运行，请使用双库正式入口。")
     if ask.session_id:
         session = await load_session(actor, ask.session_id)
         if session.kb_id != ask.kb_id:
@@ -72,13 +80,15 @@ async def prepare(actor: Identity, ask: Ask):
                                            owner=actor.user_id, kb_id=ask.kb_id, title=ask.question[:40])
             if config.COURSE:
                 await course.new_session(session)
-    previous = await recent_context(session.id, config.course_hub_id(actor.tenant_id, session.kb_id))
-    return dict(managed_corpus=True, actor=actor, session_id=session.id, kb_id=session.kb_id,
+    previous = await recent_context(session.id, config.course_hub_id(actor.tenant_id, session.kb_id), online=online)
+    return dict(mode=config.GENERATION if online else "extract", managed_corpus=True, actor=actor, session_id=session.id, kb_id=session.kb_id,
                 request_id=uuid.uuid4().hex, question=ask.question, previous=previous,
                 rounds=0, used=0, reason="")
 
 async def save(question: str, result: Result, summary: Trace):
     saved = result.model_dump()
+    if not result.agent and summary:
+        saved["_mode"] = summary.generation
     if config.COURSE and result.citations:
         first = result.citations[0]
         hub_base = config.course_hub_id(first.tenant_id, first.kb_id)

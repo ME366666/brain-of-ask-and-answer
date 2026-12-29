@@ -85,13 +85,22 @@ if GENERATION not in {"auto", "extract", "deepseek"} and not DASH_ON:
 API_KEY = EMBED_KEY if DASH_ON else "" if GENERATION == "extract" else (os.getenv("DEEPSEEK_API_KEY", "").strip() or local_key())
 if EVALUATION_TOKEN and EVALUATION_TOKEN == API_KEY:
     raise RuntimeError("Evaluation and generation credentials must differ")
-if GENERATION == "auto":
+if GENERATION == "auto" or (BGE_COURSE and GENERATION == "deepseek" and not API_KEY):
     GENERATION = "deepseek" if API_KEY else "extract"
 MODEL = "qwen-plus" if DASH_ON else os.getenv("DEEPSEEK_MODEL", "deepseek-flash")
 def online_for(kb):
-    if kb == ENTERPRISE_ID or GENERATION == "extract":
+    if GENERATION == "extract" or not kb:
+        return False
+    # Only an explicit global opt-in on the dual database profile covers future libraries.
+    if BGE_COURSE and DEEPSEEK_KBS == {"*"}:
+        return bool(API_KEY)
+    if kb == ENTERPRISE_ID:
         return False
     return not BGE_COURSE or (kb in DEEPSEEK_KBS and bool(API_KEY))
+
+
+def request_online(state):
+    return state.get("mode") != "extract" and online_for(state.get("kb_id"))
 
 
 MODEL_TIMEOUT = float(os.getenv("DEEPSEEK_TIMEOUT", "25"))

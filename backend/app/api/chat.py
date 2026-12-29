@@ -72,6 +72,7 @@ async def messages(sid: str, page: int = Query(1, ge=1), size: int = Query(50, g
     hidden = await library.removed(actor.tenant_id, session.kb_id)
     for row in rows:
         row["result"].pop("_hub_base", None)
+        row["result"].pop("_mode", None)
         row["result"] = library.redacted(row["result"], hidden)
     visible = {row["result"]["request_id"]: row for row in rows
                if row["result"]["status"] == "answered"}
