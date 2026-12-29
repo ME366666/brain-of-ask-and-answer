@@ -1,0 +1,80 @@
+"""First-run setup and idempotent Windows launcher. Standard library only."""
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+
+from scripts.course_setup import ROOT, prepare
+
+COMPOSE = ["docker", "compose", "--env-file", ".env.course", "-f", "compose.course.yaml"]
+PYTHON = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+def run(*args):
+    subprocess.run(args, check=True, cwd=ROOT)
+
+
+def dependencies():
+    if sys.version_info[:2] != (3, 11) or sys.maxsize < 2**32:
+        raise SystemExit("请安装 64 位 Python 3.11，并检查项目虚拟环境版本。")
+    stamp = ROOT / ".venv/course-requirements.txt"
+    digest = hashlib.sha256((ROOT / "requirements.txt").read_bytes()).hexdigest()
+    if PYTHON.exists() and stamp.is_file() and stamp.read_text() == digest:
+        return
+    print("正在准备 Python 环境，首次安装需要联网，请稍候。", flush=True)
+    run(sys.executable, "start.py", "--setup")
+    stamp.write_text(digest)
+
+
+def docker_ready():
+    if not shutil.which("docker"):
+        raise SystemExit("未检测到 Docker，请安装并启动 Docker Desktop。")
+    def ready():
+        return subprocess.run(["docker", "info"], stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL).returncode == 0
+    if ready():
+        return
+    print("正在启动 Docker Desktop…", flush=True)
+    run("docker", "desktop", "start", "--detach")
+    for _ in range(45):
+        time.sleep(2)
+        if ready():
+            return
+    raise SystemExit("Docker 引擎未就绪，请检查 Docker Desktop 的 Linux 容器状态。")
+
+
+def main():
+    os.chdir(ROOT)
+    os.environ.update(PYTHONUTF8="1", QA_PROFILE="course")
+    dependencies()
+    docker_ready()
+    if not (ROOT / ".env.course").exists():
+        project = os.getenv("COMPOSE_PROJECT_NAME", "qa-course")
+        existing = subprocess.check_output(["docker", "volume", "ls", "-q", "--filter",
+                                           "label=com.docker.compose.project=" + project])
+        if existing.strip():
+            raise SystemExit("发现已有数据库卷，缺少 .env.course。请恢复原配置，未改动现有数据。")
+    prepare()
+    # Use exactly the file passed to Compose, not unrelated shell credentials.
+    for name in ("MYSQL_PASSWORD", "MYSQL_ROOT_PASSWORD", "POSTGRES_PASSWORD", "DB_URL", "VECTOR_DSN",
+                 "QA_JWT_SECRET", "SEARCH_MODE", "VECTOR_STORE", "RETRIEVAL_ENGINE", "QA_AGENTIC",
+                 "COURSE_DEMO_VECTORS", "COURSE_ONLINE", "DASHSCOPE_API_KEY", "DASHSCOPE_WORKSPACE", "EVALUATION_TOKEN", "EVALUATION_KBS"):
+        os.environ.pop(name, None)
+    run(*COMPOSE, "up", "-d", "--wait")
+    run(PYTHON, "-m", "scripts.course_check")
+    run(PYTHON, "-m", "scripts.course_admin", "--if-missing")
+    port = str(int(os.getenv("COURSE_APP_PORT", "8000")))
+    print(f"打开 http://127.0.0.1:{port}/ ，按 Ctrl+C 停止问答服务。", flush=True)
+    run(PYTHON, "-m", "uvicorn", "backend.app.main:app", "--host", "127.0.0.1", "--port", port)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass
+    except subprocess.CalledProcessError as exc:
+        raise SystemExit(f"启动失败，退出码 {exc.returncode}。请检查上方错误，修正后重新运行。") from None

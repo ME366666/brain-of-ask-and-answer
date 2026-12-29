@@ -55,7 +55,7 @@ async def health():
             "hyde": config.HYDE_MODE if config.MODE == "local" and config.RETRIEVAL_ENGINE == "bge" else "off",
             "retrieval_engine": config.RETRIEVAL_ENGINE if config.MODE == "local" else config.MODE,
             "vector_store": config.VECTOR_STORE if config.COURSE or (config.MODE == "local" and config.RETRIEVAL_ENGINE == "bge") else None,
-            "embedding": ("text-embedding-v4" if config.EMBED_KEY else "bm25-only") if config.COURSE else None,
+            "embedding": ("text-embedding-v4" if config.EMBED_KEY else "demo-lexical" if config.DEMO_VECTORS else "bm25-only") if config.COURSE else None,
             "store": config.DB_URL.split(":")[0], "generation": config.GENERATION,
             "model": config.MODEL if config.GENERATION != "extract" else None}
 

@@ -38,10 +38,11 @@ def main():
             docs = await course_search.chunks("demo", kb)
             pg = await asyncpg.connect(config.VECTOR_DSN)
             try:
-                seed = await pg.fetchval("SELECT embedding::text FROM knowledge_chunk_vector WHERE kb_id=207 LIMIT 1")
+                table = "demo_chunk_vector" if config.DEMO_VECTORS else "knowledge_chunk_vector"
+                seed = await pg.fetchval(f"SELECT embedding::text FROM {table} WHERE kb_id=207 LIMIT 1")
             finally:
                 await pg.close()
-            hits = await course_search.nearest(kb, seed, 5, docs)
+            hits = await course_search.nearest(kb, seed, 5, docs, demo=config.DEMO_VECTORS)
             assert len(hits) == 5 and hits[0].score > .999
 
         c.portal.call(grant)

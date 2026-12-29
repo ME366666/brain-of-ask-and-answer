@@ -33,6 +33,7 @@ MAX_ROUNDS = 3
 AGENTIC = os.getenv("QA_AGENTIC", "on" if COURSE else "off") == "on"
 MAX_CALLS = 6
 
+DEMO_VECTORS = COURSE and os.getenv("COURSE_DEMO_VECTORS") == "1"
 DASH_ON = COURSE and os.getenv("COURSE_ONLINE") == "1"
 workspace = os.getenv("DASHSCOPE_WORKSPACE", "").strip() if COURSE else ""
 if workspace and not re.fullmatch("[a-zA-Z0-9-]+", workspace):
