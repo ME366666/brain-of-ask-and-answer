@@ -4,11 +4,11 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from .schemas import Identity
 
 DEMO = {
-    "demo-alice": Identity(tenant_id="demo", user_id="alice", kb_ids=["hr", "fixture"]),
+    "demo-alice": Identity(tenant_id="demo", user_id="alice", kb_ids=["hr", "fixture", "enterprise"]),
     "demo-bob": Identity(tenant_id="demo", user_id="bob", kb_ids=["hr"]),
     "demo-other": Identity(tenant_id="other", user_id="guest", kb_ids=["sandbox"]),
 }
-LABELS = {"hr": "人事制度", "fixture": "流程样本 · 缺失天数", "sandbox": "隔离测试库"}
+LABELS = {"enterprise": "企业实训资料", "hr": "人事制度", "fixture": "流程样本 · 缺失天数", "sandbox": "隔离测试库"}
 security = HTTPBearer(auto_error=False)
 
 async def current(auth: HTTPAuthorizationCredentials | None = Depends(security)) -> Identity:
@@ -21,7 +21,7 @@ async def current(auth: HTTPAuthorizationCredentials | None = Depends(security))
 async def trace_actor(auth: HTTPAuthorizationCredentials | None = Depends(security)):
     """本地运维令牌只能查看 demo 请求摘要。C 接入角色鉴权时统一替换。"""
     if accounts.ALLOW_DEMO and auth and auth.credentials == "demo-ops":
-        return Identity(user_id="ops", tenant_id="demo", kb_ids=["hr", "fixture"]), True
+        return Identity(user_id="ops", tenant_id="demo", kb_ids=["hr", "fixture", "enterprise"]), True
     return await current(auth), False
 
 

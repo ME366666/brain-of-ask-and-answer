@@ -18,6 +18,9 @@ const feed = ref(), side = ref(false), health = ref(null)
 const ready = computed(() => bases.value.length > 0)
 const samples = computed(() => kb.value === 'hr' ? [
   '年休假需要提前几天申请？','请两天假需要谁审批？','漏打卡怎么补卡？','研发岗位试用期工资是多少？', ...(health.value?.agentic ? ['婚假有多少天？研发岗位试用期工资是多少？','病假需要哪些材料？申请病假要提前几天？'] : [])
+] : kb.value==='enterprise' ? [
+  'ERR-3011 的触发条件是什么？','NET 慢闪是什么意思？',
+  '普通员工去北京出差住宿上限是多少？','ERR-5021 怎么处理？整机质保多久？'
 ] : kb.value==='fixture' ? ['试用期员工如何申请年假？','年休假要提前几天申请？'] : [])
 const usage = ref(null)
 const stats = ref()
@@ -254,6 +257,7 @@ onUnmounted(() => {
           <p v-if="!ready">当前账号还没有知识库权限，先到「账号与授权」查看自己的授权状态，或请管理员授权后再提问。</p>
           <button v-if="!ready" class="link" @click="loadAccess()">刷新权限</button>
           <p v-else-if="kb==='hr'">从员工手册和考勤办法中查找条款，点开出处即可核对原文。</p>
+          <p v-else-if="kb==='enterprise'">可查询故障代码、指示灯、现场安装、售后质保和差旅报销。点击引用可核对工作表行号、页码或原文段落。</p>
           <p v-else-if="kb==='fixture'">这里仅收录申请步骤，可用于测试资料不足时的答复。</p>
           <p v-else>输入问题，在当前授权库内查找资料。</p>
           <div class="examples" v-if="ready">

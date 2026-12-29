@@ -9,7 +9,7 @@ from ..accounts import Membership
 from ..identity import LABELS
 from ..models.knowledge_base import KnowledgeBase
 
-BUILTINS = {"demo": {"hr", "fixture"}, "other": {"sandbox"}}
+BUILTINS = {"demo": {"hr", "fixture", "enterprise"}, "other": {"sandbox"}}
 
 
 def active(tenant):

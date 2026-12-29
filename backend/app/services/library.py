@@ -53,7 +53,7 @@ async def inventory(tenant, kb):
 async def upload(actor, kb, file, tasks=None):
     name = Path((file.filename or "").replace("\\", "/")).name
     if Path(name).suffix.lower() not in FORMATS:
-        raise HTTPException(415, "仅支持 PDF、DOCX、Markdown 和 TXT")
+        raise HTTPException(415, "仅支持 PDF、DOCX、XLSX、Markdown 和 TXT")
     if len(name) > 256 or clean(name) != name:
         raise HTTPException(422, "文件名无效")
     data = await file.read(MAX_BYTES + 1)

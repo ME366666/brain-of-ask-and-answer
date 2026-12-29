@@ -1,0 +1,1127 @@
+[
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "8f107b952c596e69ff1cb35804bdde44",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第2行",
+    "text": "故障代码：ERR-1001 | 名称：输入电压过低 | 严重等级：严重 | 触发条件：输入电压持续低于 9V 超过 3 秒 | 现场处理步骤：测量端子实测电压，检查上级空开与线路压降，必要时更换电源适配器 | 是否影响采集：是"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "e8f410437fca45563f0d11755753a39a",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第3行",
+    "text": "故障代码：ERR-1002 | 名称：输入电压过高 | 严重等级：严重 | 触发条件：输入电压持续高于 36V 超过 1 秒 | 现场处理步骤：立即断电，核对电源规格，禁止使用非 24V 工业电源 | 是否影响采集：是"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "aa20a24f9925903526a4867185255b79",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第4行",
+    "text": "故障代码：ERR-1005 | 名称：机内温度过高 | 严重等级：警告 | 触发条件：主板温度传感器读数超过 85℃ | 现场处理步骤：检查安装位置是否靠近热源，加装导流风道或移出高温区 | 是否影响采集：否"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "7d52753e87d130865deeb7a397bb9926",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第5行",
+    "text": "故障代码：ERR-2003 | 名称：eMMC 存储写入失败 | 严重等级：严重 | 触发条件：连续 3 次写入校验不通过 | 现场处理步骤：导出日志后返厂检测，存储芯片寿命耗尽需更换主板 | 是否影响采集：是"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "6765a67f4e64a8fa84d300d1d51ed3a9",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第6行",
+    "text": "故障代码：ERR-2007 | 名称：存储空间不足 | 严重等级：警告 | 触发条件：剩余存储空间低于 10% | 现场处理步骤：在系统维护页清理历史日志，或缩短本地缓存保留天数 | 是否影响采集：否"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "d65461536c52be557edb4047fc3e3ec2",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第7行",
+    "text": "故障代码：ERR-3011 | 名称：RS485 通信超时 | 严重等级：警告 | 触发条件：同一从站连续 5 个采集周期无响应 | 现场处理步骤：按 A/B 接反、串口参数不一致、从站地址错误、终端电阻缺失的顺序排查 | 是否影响采集：部分"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "7a00bc7329e45fccf58c1871f3f38d52",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第8行",
+    "text": "故障代码：ERR-3012 | 名称：RS485 校验错误率过高 | 严重等级：警告 | 触发条件：10 分钟内 CRC 校验失败率超过 5% | 现场处理步骤：检查 PE 是否接地、屏蔽层是否单端接地、总线长度是否超过 1200 米 | 是否影响采集：部分"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "b4e1c062909d450cbdbc575e05ec43ca",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第9行",
+    "text": "故障代码：ERR-3020 | 名称：Modbus 从站返回异常码 | 严重等级：提示 | 触发条件：从站返回异常功能码 01/02/03 | 现场处理步骤：核对寄存器地址与数据类型，确认从站是否支持该功能码 | 是否影响采集：部分"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "6bdbc6af0b0025d3410e649f1204ca47",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第10行",
+    "text": "故障代码：ERR-4002 | 名称：OPC UA 会话建立失败 | 严重等级：警告 | 触发条件：与 OPC UA Server 握手失败 | 现场处理步骤：核对端点地址、安全策略、用户名密码，检查证书是否过期 | 是否影响采集：部分"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "536a483c7d9913491bc1dcccf863006e",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第11行",
+    "text": "故障代码：ERR-4015 | 名称：S7 连接被拒绝 | 严重等级：警告 | 触发条件：PLC 侧拒绝建立连接 | 现场处理步骤：确认 PLC 的机架号槽号配置，确认 PLC 允许的连接数未耗尽 | 是否影响采集：部分"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "8e061f2a1a61aa8babae0e9542a500a3",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第12行",
+    "text": "故障代码：ERR-5021 | 名称：点位配置与协议栈不兼容 | 严重等级：严重 | 触发条件：加载点位配置时字段解析失败 | 现场处理步骤：多见于跨大版本升级固件之后，回退固件后按过渡版本重新升级 | 是否影响采集：是"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "87bbd54227f15b811338be85d4045da9",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第13行",
+    "text": "故障代码：ERR-5022 | 名称：点位数量超出型号上限 | 严重等级：警告 | 触发条件：配置点位数超过当前型号上限 | 现场处理步骤：删减点位或升级到更高型号，GTE-3000 上限 2000、GTE-3000S 为 5000、GTE-3000Pro 为 20000 | 是否影响采集：部分"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "2f16f93dbb5e7730d3270f9cddfa45b5",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第14行",
+    "text": "故障代码：ERR-6003 | 名称：MQTT 连接鉴权失败 | 严重等级：严重 | 触发条件：Broker 返回 CONNACK 错误码 4 或 5 | 现场处理步骤：核对用户名密码与 ClientID，确认平台侧设备未被禁用 | 是否影响采集：否"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "74e9eae297341d55696be74da5f2ea9c",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第15行",
+    "text": "故障代码：ERR-6008 | 名称：TLS 握手失败 | 严重等级：严重 | 触发条件：证书校验不通过或时间不同步 | 现场处理步骤：检查证书有效期与 CA 链，核对设备系统时间偏差是否超过 5 分钟 | 是否影响采集：否"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "c83e30495b2341360fc068cab563e08e",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第16行",
+    "text": "故障代码：ERR-6012 | 名称：本地缓存写满 | 严重等级：警告 | 触发条件：断网期间缓存条数达到型号上限 | 现场处理步骤：尽快恢复网络，缓存写满后按先进先出丢弃最旧数据 | 是否影响采集：否"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "9eb0ef55b49ce130efa1d37f957c4280",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第17行",
+    "text": "故障代码：ERR-7001 | 名称：边缘规则语法错误 | 严重等级：提示 | 触发条件：规则保存时语法解析失败 | 现场处理步骤：在边缘规则页面用调试功能定位错误行，确认字段名与流名称正确 | 是否影响采集：否"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "b15f7fb16d95ce9e974f84b69c139fda",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第18行",
+    "text": "故障代码：ERR-7005 | 名称：模型加载失败 | 严重等级：警告 | 触发条件：ONNX 模型文件校验不通过或超过 200MB | 现场处理步骤：确认模型格式与算子版本，压缩或裁剪模型后重新上传 | 是否影响采集：否"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "30c993829602d53db4b7afe1319b2494",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第19行",
+    "text": "故障代码：ERR-7009 | 名称：边缘推理内存不足 | 严重等级：严重 | 触发条件：同时运行的模型占用内存超过阈值 | 现场处理步骤：减少同时运行的模型数量，单设备建议不超过 3 个 | 是否影响采集：部分"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "e6eff4fd1b1edb5a0f9cfb5c2eab2e99",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第20行",
+    "text": "故障代码：ERR-8004 | 名称：固件签名校验失败 | 严重等级：严重 | 触发条件：升级包签名与设备公钥不匹配 | 现场处理步骤：从官方渠道重新下载固件包，核对 SHA256 校验值 | 是否影响采集：否"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "704455014582584e9cb876f7bc3e37c9",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第21行",
+    "text": "故障代码：ERR-8006 | 名称：固件型号不匹配 | 严重等级：提示 | 触发条件：升级包型号标识与设备型号不一致 | 现场处理步骤：GTE-3000 与 GTE-3000S 固件不通用，检查包名中的型号标识 | 是否影响采集：否"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "b0cf7aba246c4901a0fcbd9e3db62492",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第22行",
+    "text": "故障代码：ERR-9002 | 名称：双机热备心跳丢失 | 严重等级：警告 | 触发条件：连续 5 秒未收到对端心跳 | 现场处理步骤：检查心跳线连通性，确认两台设备型号与固件版本完全一致 | 是否影响采集：否"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "baf75216e012c10c983bf8a1d2b90099",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "故障代码 · 第23行",
+    "text": "故障代码：ERR-9007 | 名称：系统时间未同步 | 严重等级：提示 | 触发条件：NTP 同步连续失败超过 24 小时 | 现场处理步骤：确认 NTP 服务器地址可达，无外网时改用内网 NTP 或手动设置时间 | 是否影响采集：否"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "aea1b08872541c060aa0b40fa789c5e2",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "指示灯状态 · 第2行",
+    "text": "指示灯：PWR | 状态：常亮 | 含义：供电正常 | 处理建议：无需处理"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "d6322c6c7d28bb38a0e74205fe5f3d7f",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "指示灯状态 · 第3行",
+    "text": "指示灯：PWR | 状态：不亮 | 含义：无供电或电源损坏 | 处理建议：测量输入电压，更换电源适配器"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "f257aee3510a145e0c469645cb9fc8a8",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "指示灯状态 · 第4行",
+    "text": "指示灯：SYS | 状态：每秒闪烁一次 | 含义：系统运行正常 | 处理建议：无需处理"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "07e9a5a257c5c226078a9d5e24316da8",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "指示灯状态 · 第5行",
+    "text": "指示灯：SYS | 状态：快速闪烁 | 含义：系统异常 | 处理建议：断电重启，仍异常则导出日志报修"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "bd3c8e7ded9a472fad91813688685bf6",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "指示灯状态 · 第6行",
+    "text": "指示灯：SYS | 状态：常亮不闪 | 含义：系统启动中或已卡死 | 处理建议：等待 90 秒，仍常亮则断电重启"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "bc02b4eaaf9ab835e4b17ce57e657fc8",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "指示灯状态 · 第7行",
+    "text": "指示灯：COM | 状态：闪烁 | 含义：串口有数据收发 | 处理建议：无需处理"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "8e78053bbe05a1dcaaebd12663ed8068",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "指示灯状态 · 第8行",
+    "text": "指示灯：COM | 状态：不闪 | 含义：串口无数据 | 处理建议：排查接线、串口参数、从站地址"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "488b90a972cb955863ca9acce838410e",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "指示灯状态 · 第9行",
+    "text": "指示灯：NET | 状态：常亮 | 含义：北向连接已建立 | 处理建议：无需处理"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "a12b3200dab958b4a72579f6754d48bf",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "指示灯状态 · 第10行",
+    "text": "指示灯：NET | 状态：慢闪 | 含义：正在重连 | 处理建议：检查网络与证书，查看 ERR-6003 与 ERR-6008"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "d43cf0dbabc363dad832e78da10096bd",
+    "chunk_id": "dfbef7fa5df9e064d49a1d2328001c11",
+    "title": "GTE系列故障代码速查表.xlsx",
+    "location": "指示灯状态 · 第11行",
+    "text": "指示灯：ALM | 状态：常亮 | 含义：存在未确认的严重告警 | 处理建议：登录 Web 界面查看告警列表"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "a88d1c26243c7cd8b53b7a8259d9bc17",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "第1段",
+    "text": "GTE 系列网关 现场安装与维护作业指导书"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "c1455a278bb3596a9171408c706f4e5e",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "第2段",
+    "text": "文档编号：GL-OPS-2024-009"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "8a0040eeee0a14044e4ee74b43332ffd",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "第3段",
+    "text": "版本：V2.6"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "806f58949b9ca55fbe92ef2836316490",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "第4段",
+    "text": "适用型号：GTE-3000 / GTE-3000S / GTE-3000Pro"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "63404fa72308100c96ffc5e93b5dbb6c",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "第5段",
+    "text": "编制部门：技术服务部"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "d55683f5728bb94548425ce79434230b",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "1. 作业前准备 · 第7段",
+    "text": "现场作业前须完成三项确认：一是确认安装位置的环境温度长期不超过 60℃，且远离变频器、大功率接触器等强干扰源；二是确认现场供电为 DC 9V 至 36V，并预留独立空开；三是确认网络条件，有线接入需提前布好网线，4G/5G 接入需确认现场信号强度不低于 -95dBm。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "0f7c268d28d1c3ed897ff110a7d6bacd",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "1. 作业前准备 · 第8段",
+    "text": "作业工具清单："
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "ccc27ce45fcfc7365dcaf905cf9243a9",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "1. 作业前准备 · 表1第2行",
+    "text": "作业工具清单：工具名称：十字螺丝刀 | 规格：PH1 / PH2 | 用途：端子紧固与外壳拆装"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "dd225bdb8e77694909a25b8d1e289b89",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "1. 作业前准备 · 表1第3行",
+    "text": "作业工具清单：工具名称：万用表 | 规格：支持直流电压 0-100V | 用途：测量输入电压与线路压降"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "ce14c14d85e1f7a13f89495d1a2c804f",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "1. 作业前准备 · 表1第4行",
+    "text": "作业工具清单：工具名称：网线测试仪 | 规格：RJ45 | 用途：确认网线通断与线序"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "d1814fe62237068c9bb2a0d30bf8a12c",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "1. 作业前准备 · 表1第5行",
+    "text": "作业工具清单：工具名称：笔记本电脑 | 规格：带网口或 USB 转网口 | 用途：配置管理口与调试"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "b560374b0694c1ae73a030c866f45ec6",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "1. 作业前准备 · 表1第6行",
+    "text": "作业工具清单：工具名称：信号强度检测仪 | 规格：支持 4G/5G | 用途：无线型号安装前的信号勘测"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "e61a123015578d5424d5489764a3fd4e",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "1. 作业前准备 · 表1第7行",
+    "text": "作业工具清单：工具名称：防静电手环 | 规格：- | 用途：拆装主板时防止静电击穿"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "0127ef955fbd89ddf68ab71522d6c470",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "2. 安装步骤 · 第10段",
+    "text": "1. 断开现场电源，确认电源指示灯熄灭后再进行接线作业。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "fd7cecb405a283ddd5b71f6d3e315c47",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "2. 安装步骤 · 第11段",
+    "text": "2. 将网关卡扣对准 DIN 导轨，先挂上沿再向下扣紧，听到卡扣到位声即可；壁挂安装时使用 M4 螺丝固定四角。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "d57273810ed1a839116b5bd9d6da5657",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "2. 安装步骤 · 第12段",
+    "text": "3. 接入电源：3 针端子从左到右依次为 V+、V-、PE，PE 必须接柜体接地排，接地电阻不大于 4Ω。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "4fce85fdc55083529cc9b1d3137e68f8",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "2. 安装步骤 · 第13段",
+    "text": "4. 接入 RS485：A 接 A、B 接 B，总线两端启用 120Ω 终端电阻，屏蔽层单端接地。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "49170e179a37616581a41105203d82e6",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "2. 安装步骤 · 第14段",
+    "text": "5. 接入以太网：LAN1 为管理口，LAN2 为业务口，网线做完后用测试仪确认线序为 T568B。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "5ab6a608ac235956c60527417ab6b1fa",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "2. 安装步骤 · 第15段",
+    "text": "6. 无线型号安装天线，天线尽量伸出金属柜体，柜内安装会导致信号衰减 10dB 以上。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "2592d52ff4d147c8c18295a0df6a6e64",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "2. 安装步骤 · 第16段",
+    "text": "7. 上电，观察指示灯：PWR 常亮表示供电正常，SYS 每秒闪烁一次表示系统运行正常，COM 闪烁表示串口有数据收发。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "6007ad9028b36d58c8c462ab2c332997",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "3. 调试与验收 · 第18段",
+    "text": "笔记本网口配置为 192.168.1.100/24，浏览器访问 https://192.168.1.10 登录 Web 界面，默认账号 admin，默认密码 [已隐藏]，首次登录强制修改密码。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "883cc60094669709792c245ee904ee85",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "3. 调试与验收 · 第19段",
+    "text": "依次完成：修改管理口 IP 为现场规划地址、配置业务口网络、添加南向设备与点位、配置北向 MQTT 连接、启动采集组、在运行监控页确认各采集组状态为运行中。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "ec2dc9a35104e4045e1ccdda021b448f",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "3. 调试与验收 · 第20段",
+    "text": "验收标准："
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "f61466e338130a119bc798e184bc869a",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "3. 调试与验收 · 表2第2行",
+    "text": "验收标准：验收项：供电电压 | 合格标准：端子处实测 22V 至 26V | 检查方式：万用表测量"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "b52ac785c3a5abcb06dbf3802848ff98",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "3. 调试与验收 · 表2第3行",
+    "text": "验收标准：验收项：接地电阻 | 合格标准：不大于 4Ω | 检查方式：接地电阻测试仪"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "d9360d61b2142c1d917c6476372ef88a",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "3. 调试与验收 · 表2第4行",
+    "text": "验收标准：验收项：串口通信 | 合格标准：各从站超时率低于 1% | 检查方式：通信质量面板观察 10 分钟"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "1171227eeebef03417f053339f89debc",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "3. 调试与验收 · 表2第5行",
+    "text": "验收标准：验收项：点位数据 | 合格标准：抽查 10 个点位与现场仪表读数一致 | 检查方式：现场比对"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "eba7ec4b40fb5e406c8b75ede6977bb1",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "3. 调试与验收 · 表2第6行",
+    "text": "验收标准：验收项：上云链路 | 合格标准：数据转发状态为已连接，平台侧能收到数据 | 检查方式：平台侧核对"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "aaeb05968fe974d680e85f9c2438bfa9",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "3. 调试与验收 · 表2第7行",
+    "text": "验收标准：验收项：断网补传 | 合格标准：拔网线 5 分钟后恢复，数据无缺口 | 检查方式：查询平台历史曲线"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "3a1a4670e0d5bc65ecdcc3f764fc851a",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "3. 调试与验收 · 表2第8行",
+    "text": "验收标准：验收项：重启恢复 | 合格标准：断电重启后 90 秒内采集自动恢复 | 检查方式：现场断电测试"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "7c5f1bcab6209f1faac0d106dae0c3d7",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "4. 日常维护 · 第22段",
+    "text": "月度维护：检查指示灯状态、查看 Web 界面的 CPU 与内存占用是否长期高于 80%、检查存储剩余空间是否低于 20%、导出并归档运行日志。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "e610976322b901d916ebc3f2ff4291d8",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "4. 日常维护 · 第23段",
+    "text": "季度维护：清理设备表面与散热片积灰、复紧电源与串口端子、核对系统时间偏差是否超过 1 分钟、导出一次完整配置文件备份。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "b0f1f0d7ae0fdc9d2e5e279eda7a7e5b",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "4. 日常维护 · 第24段",
+    "text": "年度维护：检查电源适配器输出电压是否衰减、评估固件版本是否需要升级、对双机热备的设备做一次主备切换演练。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "5f3b3a057ca9e7d7660d6dab2324c343",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "5. 常见故障现场处理 · 第26段",
+    "text": "PWR 灯不亮：先测量端子输入电压，无电压查上级空开与线路，有电压但设备不亮则更换电源适配器。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "2b6ee757d85b6103bf191419fbd6a893",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "5. 常见故障现场处理 · 第27段",
+    "text": "SYS 灯快闪：系统异常，先断电重启；重启后仍快闪的，导出日志联系技术服务部。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "f00e359d6b593441f1a52a2f14d05a13",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "5. 常见故障现场处理 · 第28段",
+    "text": "COM 灯不闪：串口无数据收发，按 A/B 接反、参数不一致、从站地址错误、终端电阻缺失的顺序排查。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "0c1fbabaf24d68cf633a5718bfc623ea",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "5. 常见故障现场处理 · 第29段",
+    "text": "采集组报 ERR-5021：点位配置与协议栈不兼容，多见于跨大版本升级固件之后，回退固件后按过渡版本重新升级。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "05cf4644407fd8e3031b9c6751d2da86",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "5. 常见故障现场处理 · 第30段",
+    "text": "设备频繁重启：依次排查供电是否稳定、环境温度是否超过 60℃、边缘模型数量是否超过 3 个。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "864c231be5d5c3885b66f64b1956332c",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "6. 安全注意事项 · 第32段",
+    "text": "带电接线严禁进行，必须断电验电后作业。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "d2f31bd4ae30c93e3aa81888fe7ada70",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "6. 安全注意事项 · 第33段",
+    "text": "拆装主板前佩戴防静电手环，主板边缘持拿，不触碰芯片引脚。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "d1b70575a4608ed2c4de6faafb52d268",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "6. 安全注意事项 · 第34段",
+    "text": "高空作业系安全带，柜顶安装使用绝缘梯。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "37ae130b7a48e46f9e5d1b40b1e70e85",
+    "chunk_id": "21369cc831a9a1e5339d4221252878c8",
+    "title": "GTE系列现场安装与维护作业指导书.docx",
+    "location": "6. 安全注意事项 · 第35段",
+    "text": "作业完成后清点工具，防止金属工具遗留在柜内造成短路。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "2bc7c4c14daab81d060f170605c71862",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第1段",
+    "text": "广联智造股份有限公司 差旅与费用报销管理制度"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "5aea94e4717b3856a9cf8da578884ca8",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第2段",
+    "text": "文档编号：GL-FIN-2024-004"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "01e71e6597c19a24ad702c60b5732f44",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第3段",
+    "text": "版本：V3.5"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "52f1547c95555f9de0433458d57d1f21",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第4段",
+    "text": "生效日期：2024 年 9 月 1 日"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "2e6dc0a8199b9a93cceadcdfb73dfe41",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第5段",
+    "text": "归口部门：财务部"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "f979dbb45c8d7989317817e999809ff3",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第一条 · 第7段",
+    "text": "第一条 为规范公司差旅与费用报销管理，控制成本、提高效率，制定本制度。本制度适用于公司全体员工因公出差、日常费用垫付及各类费用报销业务。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "7a2970dec7e89beb27af20901caeafd8",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第二条 · 第8段",
+    "text": "第二条 报销遵循先审批后支出、实事求是、单据合规三项原则。未经审批发生的费用，公司有权拒绝报销。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "be60738d57162e8c3c12bde656803bfb",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第三条 · 第10段",
+    "text": "第三条 出差前须在 OA 系统提交出差申请，注明出差事由、目的地、起止日期、同行人员、预计费用。审批通过后方可订票。紧急出差可先行前往，但须在出发后 1 个工作日内补交申请。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "3f9dd1152e32a8357b54f989fe646cd4",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第四条 · 第11段",
+    "text": "第四条 出差审批权限：3 天以内由部门负责人审批；3 天以上至 7 天由分管副总审批；7 天以上或出境由总经理审批。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "2ca9e6271e2f2d3aa91c270ac1c60a8f",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第五条 · 第12段",
+    "text": "第五条 交通工具标准："
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "945fc319ab82ed7119c9d65e5b4be387",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第五条 · 表1第2行",
+    "text": "第五条 交通工具标准：职级：总经理及以上 | 飞机：公务舱 | 火车：商务座 | 市内交通：实报实销"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "c7a301826d80836680a334d898043eef",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第五条 · 表1第3行",
+    "text": "第五条 交通工具标准：职级：总监 / 分管副总 | 飞机：经济舱 | 火车：一等座 | 市内交通：实报实销"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "f39bee84456f16b16119654a52f47c17",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第五条 · 表1第4行",
+    "text": "第五条 交通工具标准：职级：经理 / 主管 | 飞机：经济舱 | 火车：二等座 | 市内交通：每日限额 100 元"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "507861b90362de81c7710cf320f6338d",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第五条 · 表1第5行",
+    "text": "第五条 交通工具标准：职级：普通员工 | 飞机：经济舱 | 火车：二等座 | 市内交通：每日限额 80 元"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "0117ea037bf139832bb060ad424221da",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第五条 · 第13段",
+    "text": "单程飞行时间超过 3 小时或火车运行时间超过 6 小时的，普通员工可申请升舱，需分管副总批准。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "d21515f5f95a668310f05491742120e7",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第六条 · 第14段",
+    "text": "第六条 住宿标准（每人每晚，含税）："
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "6737b1714f4d0ede5c453ae06edf79ba",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第六条 · 表2第2行",
+    "text": "第六条 住宿标准（每人每晚，含税）：城市类别：一类城市（北上广深） | 普通员工：500 元 | 经理/主管：700 元 | 总监及以上：1000 元"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "b3dd4d8f6655b9b3e7c570d328264bf5",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第六条 · 表2第3行",
+    "text": "第六条 住宿标准（每人每晚，含税）：城市类别：二类城市（省会及计划单列市） | 普通员工：400 元 | 经理/主管：550 元 | 总监及以上：800 元"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "26aa7b9e6c9d7e44f9aba1aca9883d7e",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第六条 · 表2第4行",
+    "text": "第六条 住宿标准（每人每晚，含税）：城市类别：三类城市（其他地级市） | 普通员工：300 元 | 经理/主管：400 元 | 总监及以上：600 元"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "c211f194934d0786609e729b3fdfb989",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第六条 · 表2第5行",
+    "text": "第六条 住宿标准（每人每晚，含税）：城市类别：县城及乡镇 | 普通员工：220 元 | 经理/主管：300 元 | 总监及以上：450 元"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "f15ef91414b7550fa324e2db43e602e2",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第六条 · 第15段",
+    "text": "超标准住宿需事前申请并说明原因，事后补报的一律按标准上限报销，差额自理。两名同性别员工同行的，鼓励合住标准间，节省部分按每人每晚 50 元给予补贴。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "46fa808812f333409dcc82d8fab38dd5",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第七条 · 第16段",
+    "text": "第七条 出差补贴（每人每天）："
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "7a2ea65b98c54c2bc449b4b4ee398fb4",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第七条 · 表3第2行",
+    "text": "第七条 出差补贴（每人每天）：城市类别：一类城市 | 伙食补贴：120 元 | 杂费补贴：30 元"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "9a3279b1ef6260c25255f8ee7974fb5f",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第七条 · 表3第3行",
+    "text": "第七条 出差补贴（每人每天）：城市类别：二类城市 | 伙食补贴：100 元 | 杂费补贴：30 元"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "31176b2d16f95f9b9f8fc3c251bafeb1",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第七条 · 表3第4行",
+    "text": "第七条 出差补贴（每人每天）：城市类别：三类城市及以下 | 伙食补贴：80 元 | 杂费补贴：20 元"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "fbc073ce7aa3f8ef7838330973584c74",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第七条 · 第17段",
+    "text": "出差当日往返不足 8 小时的不发放补贴；客户或合作方已安排餐食的，当餐补贴不予发放。客户现场连续驻场满 5 个工作日的，另按员工手册第十七条发放驻场补贴。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "c68d44d1ece9d0d04280d38d02ccd247",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第八条 · 第19段",
+    "text": "第八条 报销时限：费用发生后 30 日内提交报销单，跨年度费用最迟在次年 1 月 15 日前提交，逾期不予受理。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "22ee11bb5fdea862f3381934771c0af3",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第九条 · 第20段",
+    "text": "第九条 单据要求：发票抬头须为公司全称，纳税人识别号准确；增值税专用发票需在开票之日起 360 日内认证；餐费、住宿费须附消费明细；打车费须提供行程单而非仅支付截图。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "fcc33af563ac5b4dc79928472d2c5a45",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第十条 · 第21段",
+    "text": "第十条 报销审批权限："
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "79ad6dd87ad05629527acda5fef23d03",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第十条 · 表4第2行",
+    "text": "第十条 报销审批权限：单笔金额：1000 元以下 | 审批人：部门负责人"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "5ccf04c0242b83b6d693359f096633d0",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第十条 · 表4第3行",
+    "text": "第十条 报销审批权限：单笔金额：1000 元至 5000 元 | 审批人：分管副总"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "277ffb9a1067d7feda57487618194cf5",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第十条 · 表4第4行",
+    "text": "第十条 报销审批权限：单笔金额：5000 元至 30000 元 | 审批人：总经理"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "8f7f020c9bf9e92222bba299514d29ca",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第十条 · 表4第5行",
+    "text": "第十条 报销审批权限：单笔金额：30000 元以上 | 审批人：总经理办公会"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "0e1be376d39aba6454462935cd44b52c",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第十一条 · 第22段",
+    "text": "第十一条 付款周期：每月 10 日、25 日为固定付款日。报销单在付款日前 3 个工作日完成财务审核的，纳入本期付款，否则顺延至下一期。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "3316844f067201c0dd81333b9d9f0c7a",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第十二条 · 第23段",
+    "text": "第十二条 借款管理：单笔预借款不超过预计费用的 80%，出差结束后 10 个工作日内核销。前次借款未核销的，不得再次借款。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "afa67f075c6567134eccbf3e45d49182",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第十三条 · 第25段",
+    "text": "第十三条 虚开发票、虚报费用、拆分单据规避审批的，全额追回并按员工手册第三十条按严重违纪处理。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "a4b833c72973750a20ff83e8932c687a",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第十四条 · 第26段",
+    "text": "第十四条 财务部每季度抽查报销单据，抽查比例不低于 10%，抽查结果报总经理。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "f624932d593e54bfd18254144bdbcb39",
+    "chunk_id": "2d44355503f3fc3faf62582eeac723e8",
+    "title": "差旅与费用报销管理制度.docx",
+    "location": "第十五条 · 第28段",
+    "text": "第十五条 本制度由财务部负责解释，自生效之日起施行。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "6d44f86028df96cb7efa5b1c531763fd",
+    "chunk_id": "dba0a42f811dadc23baff66557c904b3",
+    "title": "售后服务政策与质量保证条款.pdf",
+    "location": "第1页 第1行",
+    "text": "广联智造股份有限公司售后服务政策与质量保证条款文档编号：GL-SVC-2024-002\n版本：V4.2\n生效日期：2024 年 8 月 1 日归口部门：客户服务中心"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "6d44f86028df96cb7efa5b1c531763fd",
+    "chunk_id": "3aa7f784106ebd34ee6792b5fdff4208",
+    "title": "售后服务政策与质量保证条款.pdf",
+    "location": "第一条 · 第1页 第7行",
+    "text": "第一条 适用范围本条款适用于客户向广联智造股份有限公司采购的 GTE 系列工业智能网关及其配件。销售合同中另有约定的，以合同约定为准；合同未约定的事项，按本条款执行。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "6d44f86028df96cb7efa5b1c531763fd",
+    "chunk_id": "3fcb9e26c3408915b782379eea7a1fbc",
+    "title": "售后服务政策与质量保证条款.pdf",
+    "location": "第二条 · 第1页 第11行",
+    "text": "第二条 质量保证期一、GTE-3000、GTE-3000S、GTE-3000Pro 整机质量保证期为自出厂之日起 24 个月。质保期以设备铭牌标注的出厂日期为准。\n二、客户能提供有效购买凭证的，可按购买日期起算，最长顺延 3 个月。\n三、电源适配器、天线、端子、导轨卡扣等配件的保修期为 12 个月。\n四、单独采购的备件自签收之日起保修 6 个月；随整机维修更换的备件跟随整机剩余质保期，剩余不足 3 个月的按 3 个月计。\n五、质保期内经两次维修仍未解决同一故障的，客户可申请换货，换新设备的质保期按原设备剩余质保期计算，剩余不足 3 个月的按 3 个月计。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "6d44f86028df96cb7efa5b1c531763fd",
+    "chunk_id": "695293cb9bf5ddbd2d6f1848715b25fc",
+    "title": "售后服务政策与质量保证条款.pdf",
+    "location": "第三条 · 第1页 第22行",
+    "text": "第三条 免费保修范围质保期内，因设计、材料、制造工艺缺陷导致的功能性故障，公司提供免费维修或更换，包括但不限于：主板元器件失效、接口虚焊、电源模块异常、无线模组不识别、存储芯片写入失败。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "6d44f86028df96cb7efa5b1c531763fd",
+    "chunk_id": "80a80dc71e5614b1971fdd727682b64d",
+    "title": "售后服务政策与质量保证条款.pdf",
+    "location": "第四条 · 第1页 第26行 至第2页",
+    "text": "第四条 不属于免费保修的情形一、超出质量保证期。\n二、未按产品手册要求使用，例如输入电压超出 DC 9V 至 36V 范围、\n环境温度长期超过 70℃、未做接地导致的通信板损坏。\n三、客户自行拆机、改装，或设备封条破损。\n四、水浸、火灾、雷击、地震、电涌等不可抗力造成的损坏。\n五、外壳明显机械性损伤，例如摔落导致的结构变形。\n六、使用非广联智造发布的固件，或安装未经授权的第三方软件导致的故障。\n七、正常使用产生的外观磨损、丝印褪色，不影响功能的，不在保修范围也不影响其他部件的保修。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "6d44f86028df96cb7efa5b1c531763fd",
+    "chunk_id": "89db6356314a43f27e91134b1c0a925f",
+    "title": "售后服务政策与质量保证条款.pdf",
+    "location": "第五条 · 第2页 第9行",
+    "text": "第五条 服务响应时效一、服务热线 400-820-9600，工作日 8:30 至 20:30，节假日 9:00\n至 18:00。\n二、远程支持：接到报修后 2 小时内响应，通过电话、远程桌面或日志分析协助排查。\n三、寄修服务：我方收到设备起 5 个工作日内完成检测与维修并寄回。质保期内往返运费由公司承担；质保期外，客户承担寄出运费，\n公司承担寄回运费。\n四、上门服务：适用于购买上门服务包的客户，或单笔采购 50 台以上的项目客户。省会城市 24 小时内到达现场，其他地级市 48 小时内到达，偏远地区双方另行约定。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "6d44f86028df96cb7efa5b1c531763fd",
+    "chunk_id": "110f56756171dd75c974c7bcac9571d7",
+    "title": "售后服务政策与质量保证条款.pdf",
+    "location": "第六条 · 第2页 第20行",
+    "text": "第六条 备机借用签订年度服务协议的客户，在设备返修期间可申请备机借用，借用期最长 15 天。备机为同型号或更高型号，配置由我方工程师协助导入。\n逾期未归还的，按设备原价的 1% 每日收取占用费。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "6d44f86028df96cb7efa5b1c531763fd",
+    "chunk_id": "52a552588e20b169aafcad41ad80e06a",
+    "title": "售后服务政策与质量保证条款.pdf",
+    "location": "第七条 · 第2页 第24行 至第3页",
+    "text": "第七条 有偿维修一、不属于免费保修范围的故障，按实际更换的物料成本加人工费计收，维修前提供报价单，客户确认后实施。\n二、有偿维修的部件自维修完成之日起保修 3 个月。\n三、检测后确认无故障的，收取检测费 200 元；客户放弃维修的，设备原样寄回，运费由客户承担。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "6d44f86028df96cb7efa5b1c531763fd",
+    "chunk_id": "5c063ef252f592d8ccac6fba2b170d64",
+    "title": "售后服务政策与质量保证条款.pdf",
+    "location": "第八条 · 第3页 第3行",
+    "text": "第八条 技术支持内容一、产品选型建议、点位规划建议。\n二、首次部署的远程指导，含管理口配置、南向设备接入、北向平台对接。\n三、固件升级方案制定与升级过程陪同。\n四、二次开发接口文档与示例代码，接口包括 RESTful API 与 OPC UA\nServer。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "6d44f86028df96cb7efa5b1c531763fd",
+    "chunk_id": "11f32c5e82c527e62412a17338383d4c",
+    "title": "售后服务政策与质量保证条款.pdf",
+    "location": "第九条 · 第3页 第10行",
+    "text": "第九条 停产型号的支持产品停产后，公司继续提供不少于 3 年的备件与维修支持。GTE-2000\n系列已于 2023 年 12 月停产，支持期至 2026 年 12 月 31 日。支持期内按库存供应备件，库存售罄后提供以旧换新或迁移方案。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "6d44f86028df96cb7efa5b1c531763fd",
+    "chunk_id": "e4d9e8e3d5080c27164ebc0f5e9b5733",
+    "title": "售后服务政策与质量保证条款.pdf",
+    "location": "第十条 · 第3页 第14行",
+    "text": "第十条 责任限制一、公司对设备故障承担的赔偿责任以该设备的采购金额为上限。\n二、公司不对因设备故障导致的间接损失承担责任，包括产线停机损失、数据丢失导致的经营损失、第三方索赔。\n三、客户应自行做好数据的中心侧备份，设备本地缓存不作为长期存储手段。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "6d44f86028df96cb7efa5b1c531763fd",
+    "chunk_id": "9863d8583a2db565e86b40fc0c1b1361",
+    "title": "售后服务政策与质量保证条款.pdf",
+    "location": "第十一条 · 第3页 第20行",
+    "text": "第十一条 争议解决因本条款产生的争议，双方应协商解决；协商不成的，提交公司所在地有管辖权的人民法院诉讼解决。"
+  },
+  {
+    "tenant_id": "demo",
+    "kb_id": "enterprise",
+    "doc_id": "6d44f86028df96cb7efa5b1c531763fd",
+    "chunk_id": "926c9b6c1ccb1b5ee14a3859f7e952f6",
+    "title": "售后服务政策与质量保证条款.pdf",
+    "location": "第十二条 · 第3页 第23行",
+    "text": "第十二条 附则本条款由客户服务中心负责解释，自生效之日起施行，原《售后服务条款》（GL-SVC-2022-002）同时废止。"
+  }
+]

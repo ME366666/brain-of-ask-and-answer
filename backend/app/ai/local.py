@@ -23,11 +23,22 @@ def parse(raw: bytes) -> list[Chunk]:
     return rows
 
 
+@lru_cache(maxsize=1)
+def enterprise():
+    data = parse((config.ROOT / "knowledge/enterprise.json").read_bytes())
+    if any((c.tenant_id, c.kb_id) != ("demo", "enterprise") for c in data):
+        raise ValueError("Invalid enterprise scope")
+    return data
+
+
 def corpus() -> list[Chunk]:
     try:
-        return parse(config.LOCAL_CORPUS.read_bytes())
+        rows = parse(config.LOCAL_CORPUS.read_bytes())
     except FileNotFoundError:
-        return CORPUS
+        rows = CORPUS
+    if any(c.tenant_id == "demo" and c.kb_id == "enterprise" for c in rows):
+        return rows
+    return rows + enterprise()
 
 
 def normalize(text: str) -> str:

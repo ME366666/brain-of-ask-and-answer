@@ -10,7 +10,7 @@ def ask(client, question, kb="hr", **extra):
 
 def test_us01_03(client):
     assert client.get("/api/knowledge-bases", headers={"Authorization":"Bearer expired"}).status_code == 401
-    assert {k["id"] for k in client.get("/api/knowledge-bases").json()} == {"hr","fixture"}
+    assert {k["id"] for k in client.get("/api/knowledge-bases").json()} == {"hr","fixture","enterprise"}
     assert client.post("/api/chat", json={"question":"年假", "kb_id":"sandbox"}).status_code == 403
     assert client.post("/api/chat", json={"question":"年假", "kb_id":"hr","tenant_id":"other"}).status_code==422
 

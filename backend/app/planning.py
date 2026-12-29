@@ -42,6 +42,10 @@ async def decide(schema, prompt, data, budget):
 def decompose(text):
     # Keep conditions such as “忘了打卡，还能补签吗” attached to their predicate.
     parts = re.split(r"[；;？?]\s*|(?:以及|另外|同时还想知道|并且还想了解)", text.strip("？?。 "))
+    if len(parts)==1 and re.search("保修|质保", text) and "备机" in text:
+        split_policy = re.split(r"(?:和|及|以及|、)(?=备机)",text,maxsplit=1)
+        if len(split_policy)==2:
+            parts = [split_policy[0]+"多久",split_policy[1]]
     if len(parts) == 1:
         split = re.split(r"[，,]", text)
         if all(re.search(r"几|谁|怎么|哪些|如何|多久|多少|能否|吗|是否", p) for p in split):
@@ -51,7 +55,7 @@ def decompose(text):
         part = part.strip(" ，,。")
         if not part:
             continue
-        if tasks and not TOPICS.search(part):
+        if tasks and not TOPICS.search(part) and not re.search(r"[A-Za-z]|质保|保修|服务|故障|备件|备机|检测|维修|设备|安装|费率|补贴", part):
             topics = set(TOPICS.findall(tasks[-1]))
             if len(topics) == 1:
                 part = next(iter(topics)) + part

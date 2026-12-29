@@ -9,6 +9,7 @@ from langgraph.graph import END, START, StateGraph
 
 from . import config, deepseek, generation, planning, retrieval, validation
 from .ai.queries import variants
+from .ai import tables
 from .graph import REASONS
 from .schemas import AgentReport, Result, SearchIn, Step
 
@@ -37,6 +38,7 @@ class Work:
     failure: str = ""
     corrected: bool = False
     conflict: bool = False
+    exact: set = field(default_factory=set)
 
     def move(self, target, detail):
         self.next, self.detail = target, detail
@@ -56,7 +58,8 @@ class Work:
 
 async def plan(w):
     q = w.request
-    w.text, ambiguous = planning.understand(q["question"], q["previous"])
+    question = tables.context(q["question"], q["previous"])
+    w.text, ambiguous = planning.understand(question, q["previous"])
     if ambiguous:
         return w.clarify()
     w.tasks = await planning.planner.ainvoke((w.text, w.online, w.budget))
@@ -105,19 +108,34 @@ async def retrieve(w):
                                      query=query, top_k=req.get("top_k", 5)))
 
     w.batches = {}
+    rows = None
+    if config.MODE == "local" and (req["kb_id"] == "enterprise" or lookup == library.search):
+        rows = await library.rows(actor.tenant_id, req["kb_id"])
     for i in w.pending:
+        if rows is not None:
+            selected = tables.lookup(w.tasks[i], rows, req["kb_id"] == "enterprise")
+            if selected is not None:
+                w.exact.add(i)
+                w.batches[i] = (None, selected)
+                continue
         group = [q for q in queries(w, i) if (i, q) not in w.seen]
         if group:
             w.seen.update((i, q) for q in group)
             hits = await asyncio.gather(*(search(q) for q in group))
             w.batches[i] = hits[0], retrieval.fused(hits)
     count = sum(len(batch[1]) for batch in w.batches.values())
-    w.move("rerank", f"检索 {len(w.batches)} 项 · 融合后共 {count} 个候选片段")
+    direct = sum(hits is None for hits,_ in w.batches.values())
+    detail = f"精确查询 {direct} 项 · " if direct else ""
+    w.move("rerank", detail + f"检索 {len(w.batches)} 项 · 共 {count} 个候选片段")
 
 
 async def rerank(w):
     for i, (hits, docs) in w.batches.items():
-        if config.MODE == "mock":
+        if w.request["kb_id"] == "enterprise":
+            docs = tables.eligible(w.tasks[i], docs)
+        if hits is None:
+            chosen = docs
+        elif config.MODE == "mock":
             chosen = retrieval.rerank(w.tasks[i], hits)
         else:
             chosen = await asyncio.to_thread(retrieval.local.rerank, w.tasks[i], docs, hits=hits)
@@ -163,10 +181,11 @@ async def assess(w):
                 w.conflict = True
             w.hint = review.query.strip()
     if missing:
-        w.pending = missing
-        if w.rounds < config.MAX_ROUNDS and w.batches:
-            names = "、".join(w.tasks[i][:32] for i in missing)
+        w.pending = [i for i in missing if i not in w.exact]
+        if w.rounds < config.MAX_ROUNDS and w.pending and w.batches:
+            names = "、".join(w.tasks[i][:32] for i in w.pending)
             return w.move("retrieve", "需要补查 · " + names)
+        w.pending = missing
         if w.conflict or any(i in w.found for i in missing):
             return w.finish("refused", REASONS["refused"], "conflict" if w.conflict else "refused")
         if not w.evidence:
@@ -218,6 +237,8 @@ def node(fn):
         w = state["work"]
         try:
             await fn(w)
+        except tables.NeedDetail as exc:
+            w.finish("refused", str(exc), "clarify")
         except deepseek.ModelFailure as error:
             code = str(error)
             status = {"budget":"budget", "model_timeout":"timeout"}.get(code, "unavailable")

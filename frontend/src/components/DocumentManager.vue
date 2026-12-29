@@ -19,6 +19,7 @@ const reasons = {
   index_failed: '索引构建失败，请检查检索服务', invalid_document: '内容损坏或格式不符',
   too_many_pages: 'PDF 超过 500 页', too_many_chunks: '片段过多，请拆分文档',
   too_much_text: '正文过长，请拆分文档', invalid_text: '文本格式无效',
+  invalid_xlsx: 'XLSX 文件格式无效', xlsx_too_large: '工作簿或解压后的数据过大',
   invalid_pdf: 'PDF 格式无效', invalid_docx: 'DOCX 格式无效',
   library_unavailable: '原知识库不可用，请重新选择',
   docx_too_large: '解压后的文件超限', parse_failed: '解析失败，请检查文件'
@@ -87,10 +88,10 @@ function discard(item) {
     <h2>文档管理</h2>
     <p v-if="mode !== 'local'" class="tip">本页只管理本地资料。远程模式请在知识中枢管理文档。</p>
     <template v-else>
-      <p class="tip">当前库 {{ kb || '未选择' }} · 在上方授权栏切换。支持 PDF、DOCX、Markdown 和 TXT，最大 20 MiB。</p>
+      <p class="tip">当前库 {{ kb || '未选择' }} · 在上方授权栏切换。支持 PDF、DOCX、XLSX、Markdown 和 TXT，最大 20 MiB。</p>
       <div class="acts">
         <button :disabled="!kb || busy" @click="run()">查看文档</button>
-        <input type="file" aria-label="上传文档" :disabled="!kb || busy" accept=".pdf,.docx,.md,.markdown,.txt" @change="upload" />
+        <input type="file" aria-label="上传文档" :disabled="!kb || busy" accept=".pdf,.docx,.xlsx,.md,.markdown,.txt" @change="upload" />
       </div>
       <p role="status">{{ busy ? '处理中…' : message }}</p>
       <div v-for="item in items" :key="item.id" class="acts">
