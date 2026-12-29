@@ -1,8 +1,12 @@
 <script setup>
+import PixelBot from '../components/PixelBot.vue'
+import ThemeToggle from '../components/ThemeToggle.vue'
+import { BookOpen, Eye, EyeOff } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { post } from '../api.js'
 import { save } from '../auth.js'
 
+const reveal = ref(false)
 const emit = defineEmits(['done', 'login'])
 const username = ref(''), password = ref(''), again = ref(''), error = ref(''), notice = ref(''), busy = ref(false)
 
@@ -30,22 +34,31 @@ async function submit() {
 
 <template>
   <div class="gate">
+    <header class="gate-header">
+      <div class="brand"><span class="brand-icon"><BookOpen :size="17" /></span>问答大脑</div>
+      <ThemeToggle/>
+    </header>
     <form class="card" @submit.prevent="submit">
-      <div class="mark">§</div>
-      <h1>注册组内账号</h1>
-      <p class="lead">账号只在本机服务注册，角色默认员工。注册完成后仍需要管理员授予知识库权限。</p>
+      <PixelBot />
+      <h1>创建账号</h1>
+      <p class="lead">注册后，请联系管理员开通知识库权限。</p>
       <label>用户名
         <input v-model="username" autocomplete="username" maxlength="64" placeholder="2–64 个字符，忽略大小写" />
       </label>
       <label>密码
-        <input v-model="password" type="password" autocomplete="new-password" maxlength="128" placeholder="8–128 个字符" />
+        <span class="password-wrap">
+          <input v-model="password" :type="reveal?'text':'password'" autocomplete="new-password" maxlength="128" placeholder="8–128 个字符" />
+          <button type="button" class="icon-btn" :aria-label="reveal ? '隐藏密码' : '显示密码'" @click="reveal=!reveal">
+            <EyeOff v-if="reveal"/><Eye v-else/>
+          </button>
+        </span>
       </label>
       <label>确认密码
         <input v-model="again" type="password" autocomplete="new-password" maxlength="128" placeholder="再输入一次" />
       </label>
       <div role="alert" v-if="error">{{ error }}</div>
       <p class="ok" v-if="notice">{{ notice }}</p>
-      <button type="submit" :disabled="busy">{{ busy ? '提交中' : '注册并进入' }}</button>
+      <button class="primary" type="submit" :disabled="busy">{{ busy ? '提交中' : '注册并进入' }}</button>
       <p class="other">已有账号？<button type="button" class="link" :disabled="busy" @click="emit('login')">去登录</button></p>
     </form>
   </div>
