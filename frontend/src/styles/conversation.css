@@ -48,4 +48,11 @@ dialog::backdrop { background:#14151c4a }
 .finder input { border:none; background:none; min-width:0; flex:1; font-size:15px; color:var(--text); outline:none }
 .finder-list { padding:10px; max-height:48vh; overflow:auto }
 .finder-list small { max-width:40%; overflow:hidden; text-overflow:ellipsis }
-.finder-list .side-row:first-child { background:var(--hover) }
+.finder-list .session-row:first-child { background:var(--hover) }
+.delete-dialog { width:min(400px,92vw) }
+.delete-dialog p { margin:12px 0; line-height:1.7; overflow-wrap:anywhere; font-size:14px }
+.delete-dialog strong { font-weight:550; color:var(--text) }
+.delete-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:23px }
+.delete-actions button { padding:8px 18px; border:1px solid var(--line); font-size:14px }
+.delete-actions .confirm-delete { background:#be3732; color:white; border-color:transparent }
+.delete-actions .confirm-delete:not(:disabled):hover { background:#a32925 }

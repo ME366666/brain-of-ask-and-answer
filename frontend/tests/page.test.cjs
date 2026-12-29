@@ -219,4 +219,67 @@ test('编译页面与真实接口联调', async (t) => {
   w = page({ session: { ...w.sessionStorage }, local: { ...w.localStorage } })
   await wait(() => all('.mode-label').length===2)
   assert.deepEqual(all('.mode-label').map(el=>el.textContent),['离线模式','DeepSeek'])
+
+  const current = () => JSON.parse(w.sessionStorage.getItem('qa.current')).sid
+  const activeId = current()
+  const total = all('nav .session-row').length
+  const activeDelete = 'nav .selected .delete-session'
+  await wait(() => one(activeDelete) && !one(activeDelete).disabled)
+  fill(one('footer textarea'), '尚未提交的草稿')
+  click(activeDelete)
+  await wait(() => one('.delete-dialog[open] strong')?.textContent.includes('年假如何申请'))
+  click('.delete-actions button')
+  await wait(() => !one('.delete-dialog[open]'))
+  assert.equal(calls.filter(url => url === '/api/sessions/' + activeId).length, 0)
+
+  // Deleting from search must leave the current conversation and its draft intact.
+  w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
+  await wait(() => one('.finder[open]'))
+  fill(one('.finder input'), '年假提前几天申请')
+  await wait(() => all('.finder .session-row').length === 1)
+  click('.finder .delete-session')
+  await wait(() => one('.delete-dialog[open] strong')?.textContent.includes('年假提前几天申请'))
+  const fetch = w.fetch
+  w.fetch = async () => new Response('{"detail":"unavailable"}', { status: 503 })
+  click('.confirm-delete')
+  await wait(() => one('.delete-dialog[open] [role=alert]'))
+  w.fetch = fetch
+  assert.equal(all('nav .session-row').length, total)
+  click('.confirm-delete')
+  click('.confirm-delete')
+  await wait(() => !one('.delete-dialog[open]') && one('.finder .hint'))
+  assert.equal(calls.filter(url => url === '/api/sessions/' + firstId).length, 1)
+  click('.finder button[aria-label="关闭搜索"]')
+  assert.equal(current(), activeId)
+  assert.equal(one('footer textarea').value, '尚未提交的草稿')
+  assert.equal(all('.question').length, 2)
+
+  click(activeDelete)
+  await wait(() => one('.delete-dialog[open]'))
+  click('.confirm-delete')
+  await wait(() => !one('.delete-dialog[open]') && !one('article'))
+  assert.equal(current(), null)
+  assert.equal(one('footer textarea').value, '')
+  w = page({ session: { ...w.sessionStorage }, local: { ...w.localStorage } })
+  await wait(() => one('footer textarea') && !one('.new').disabled)
+  assert.equal(all('nav .session-row').length, total - 2)
+  assert.equal(current(), null)
+  assert.equal(one('article'), null)
+  fill(one('footer textarea'), '年假怎么请？')
+  click('footer button[type=submit]')
+  await wait(() => all('.question').length === 1 && !one('.new').disabled)
+  assert(current() && current() !== activeId)
+
+  // A second tab may delete the conversation while this one is in the background.
+  const other = page({ session: { ...w.sessionStorage }, local: { ...w.localStorage } })
+  const original = w
+  w = other
+  await wait(() => one('article') && !one(activeDelete)?.disabled)
+  click(activeDelete)
+  await wait(() => one('.delete-dialog[open]'))
+  click('.confirm-delete')
+  await wait(() => !one('.delete-dialog[open]') && !one('article'))
+  w = original
+  w.dispatchEvent(new w.Event('focus'))
+  await wait(() => !one('article') && !current())
 })
