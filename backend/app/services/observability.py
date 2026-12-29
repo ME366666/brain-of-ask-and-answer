@@ -36,7 +36,7 @@ class Run:
             self.attempts[-1].contexts = [context(c) for c in state["evidence"]]
 
     def finish(self, result: Result, state: QAState, latency_ms: int):
-        online = config.GENERATION == "deepseek"
+        online = config.GENERATION != "extract"
         self.summary = Trace(
             request_id=result.request_id, trace=result.trace, retries=max(0, result.rounds - 1),
             status=result.status, cause=state.get("failure") or result.status,

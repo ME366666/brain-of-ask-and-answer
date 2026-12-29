@@ -60,6 +60,8 @@ VECTOR_STORE=pgvector
 RETRIEVAL_ENGINE=baseline
 EVALUATION_KBS=
 EVALUATION_TOKEN=
+COURSE_ONLINE=0
+DASHSCOPE_WORKSPACE=
 DASHSCOPE_API_KEY=
 """)
     print("Course files ready. Existing volumes and credentials unchanged.")

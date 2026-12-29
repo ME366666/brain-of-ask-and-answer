@@ -15,7 +15,7 @@ def main():
     if url.hostname != "127.0.0.1" or url.port != 13306:
         raise SystemExit("Expected local course compose settings")
     os.environ.update(QA_PROFILE="course", DB_URL=env["DB_URL"].replace(":13306/", ":13307/"),
-                      DASHSCOPE_API_KEY="", GENERATION_MODE="extract")
+                      COURSE_ONLINE="0", DASHSCOPE_API_KEY="", GENERATION_MODE="extract")
     from backend.app.main import app
     from backend.app import config
     from backend.app.services import course, course_search

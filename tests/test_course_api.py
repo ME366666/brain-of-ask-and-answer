@@ -58,3 +58,30 @@ def test_embedding_contract(monkeypatch, dim):
             asyncio.run(embed("示例"))
     else:
         assert asyncio.run(embed("示例")).count("0.5") == 1024
+
+
+def test_course_rerank_and_generation(monkeypatch):
+    from backend.app.ai.course_models import rerank
+    from backend.app.deepseek import complete, TokenBudget
+    from backend.app.schemas import Chunk
+    monkeypatch.setattr(config, "DASH_ON", True)
+    monkeypatch.setattr(config, "API_KEY", "test-only")
+    monkeypatch.setattr(config, "EMBED_KEY", "test-only")
+    monkeypatch.setattr(config, "MODEL", "qwen-plus")
+    docs = [Chunk(tenant_id="demo", kb_id="207", doc_id="1", chunk_id=str(i),
+                  text=t, title="规定", location="第一条") for i, t in enumerate(["年假五天", "年假十天"])]
+
+    async def respond(self, url, **kwargs):
+        body = kwargs["json"]
+        if url.endswith("/chat/completions"):
+            assert body["model"] == "qwen-plus" and body["enable_thinking"] is False
+            payload = {"usage": {"total_tokens": 10, "completion_tokens": 2},
+                       "choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}]}
+        else:
+            assert body["model"] == "gte-rerank-v2"
+            payload = {"output": {"results": [{"index": 1}, {"index": 0}]}}
+        return httpx.Response(200, json=payload, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", respond)
+    assert asyncio.run(rerank("年假", docs)) == docs[::-1]
+    assert asyncio.run(complete("JSON", {}, TokenBudget(), 64)) == "{}"

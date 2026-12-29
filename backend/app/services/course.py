@@ -46,6 +46,15 @@ async def catalog():
 
 async def sync_catalog():
     from ..models.knowledge_base import KnowledgeBase
+    # Only metadata, never provider keys from the teacher export.
+    for mid, kind, name, dim, protocol in [
+        (1, "对话模型", "qwen-plus", None, "OpenAI兼容"),
+        (2, "向量模型", "text-embedding-v4", 1024, "OpenAI兼容"),
+        (3, "重排模型", "gte-rerank-v2", None, "DashScope原生"),
+    ]:
+        if not await rows("SELECT id FROM ai_model_config WHERE id=%s", mid):
+            await insert("INSERT INTO ai_model_config (id,name,model_type,provider,protocol,model_name,dimension) "
+                         "VALUES (%s,%s,%s,'阿里云百炼',%s,%s,%s)", mid, name, kind, protocol, name, dim)
     enabled = await catalog()
     stale = KnowledgeBase.filter(tenant="demo", retired_at__isnull=True)
     if enabled:
@@ -59,9 +68,9 @@ async def sync_catalog():
 
 
 async def new_base(actor, data):
-    kb = await insert("INSERT INTO knowledge_base (name,description,create_user_id) VALUES (%s,%s,%s)",
+    kb = await insert("INSERT INTO knowledge_base (name,description,create_user_id,embedding_model_id) VALUES (%s,%s,%s,2)",
                       data["name"], data["description"], actor.id)
-    app = await insert("INSERT INTO qa_app (name,app_code,create_user_id) VALUES (%s,%s,%s)",
+    app = await insert("INSERT INTO qa_app (name,app_code,create_user_id,chat_model_id) VALUES (%s,%s,%s,1)",
                        data["name"], f"qa-{kb}", actor.id)
     await insert("INSERT INTO qa_app_kb (app_id,kb_id) VALUES (%s,%s)", app, kb)
     return str(kb)

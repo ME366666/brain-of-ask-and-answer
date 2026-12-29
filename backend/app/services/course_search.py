@@ -26,8 +26,8 @@ async def chunks(tenant, kb):
 
 
 async def embed(text):
-    async with httpx.AsyncClient(timeout=20) as client:
-        response = await client.post("https://dashscope.aliyuncs.com/compatible-mode/v1/embeddings",
+    async with httpx.AsyncClient(timeout=20, trust_env=False) as client:
+        response = await client.post(config.DASH_URL + "/compatible-mode/v1/embeddings",
                                      headers={"Authorization": "Bearer " + config.EMBED_KEY},
                                      json={"model": PGVECTOR["model"], "input": [text],
                                            "dimensions": PGVECTOR["dimension"]})
