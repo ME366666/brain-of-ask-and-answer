@@ -11,7 +11,7 @@
 
 ## 如何复现
 
-本机双击 [check-entity.cmd](../check-entity.cmd) 重跑第四批。每十题输出一次进度，重新生成 data 下的 entity-v4 文件。依赖环境与数据下载见 [本地安装步骤](B-HyDE与独立验证.md)。本轮关闭 HyDE，使用本地 BGE、SQLite 和摘录模式，避免把生成式改写的影响混入拒答判断。
+本机双击 [tools/tests/check-entity.cmd](../check-entity.cmd) 重跑第四批。每十题输出一次进度，重新生成 data 下的 entity-v4 文件。依赖环境与数据下载见 [本地安装步骤](B-HyDE与独立验证.md)。本轮关闭 HyDE，使用本地 BGE、SQLite 和摘录模式，避免把生成式改写的影响混入拒答判断。
 
 ```powershell
 $env:CMRC_BATCH='4'

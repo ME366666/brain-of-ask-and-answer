@@ -2,7 +2,7 @@
 
 ## 本机演示
 
-先安装 Python 3.11 和 BGE 双模型。Qwen2.5 仅用于可选的生成式检索。新增的生成式检索和评测见 [HyDE 与独立验证](B-HyDE与独立验证.md)。双击根目录的 start-bge.cmd，看到 Uvicorn 启动提示后打开 [问答页](http://127.0.0.1:8000/)。该入口强制本地 BGE、SQLite 和原文摘录，按 Ctrl+C 停止。[健康检查](http://127.0.0.1:8000/api/health) 的 retrieval_engine 应为 bge，vector_store 应为 sqlite。普通 start.cmd 保持团队默认配置。
+先安装 Python 3.11 和 BGE 双模型。Qwen2.5 仅用于可选的生成式检索。新增的生成式检索和评测见 [HyDE 与独立验证](B-HyDE与独立验证.md)。双击根目录的 tools/models/start-bge.cmd，看到 Uvicorn 启动提示后打开 [问答页](http://127.0.0.1:8000/)。该入口强制本地 BGE、SQLite 和原文摘录，按 Ctrl+C 停止。[健康检查](http://127.0.0.1:8000/api/health) 的 retrieval_engine 应为 bge，vector_store 应为 sqlite。普通 start.cmd 保持团队默认配置。
 
 1. 选择人事制度，问“结婚能休息多少日”，核对婚假条款。
 2. 再问“结婚能带薪休息多少日”。该样本没有说明带薪政策，预期拒答。
@@ -17,7 +17,7 @@
 python start.py --setup
 .\.venv\Scripts\python.exe -m pip install -r requirements-bge.txt
 .\.venv\Scripts\python.exe -m scripts.download_bge
-.\start-bge.cmd
+.\tools/models/start-bge.cmd
 ```
 
 ## 算法与边界
@@ -30,7 +30,7 @@ python start.py --setup
 
 ## 对照结果
 
-双击 compare-retrieval.cmd 重新生成六份 JSON。脚本使用内置脱敏材料和独立 benchmark 租户，不读取用户导入的知识库。每题以首轮选中目标条款或正确拒答计一分。以下样本参与过调试，不能作为独立测试集的准确率承诺。
+双击 tools/tests/compare-retrieval.cmd 重新生成六份 JSON。脚本使用内置脱敏材料和独立 benchmark 租户，不读取用户导入的知识库。每题以首轮选中目标条款或正确拒答计一分。以下样本参与过调试，不能作为独立测试集的准确率承诺。
 
 |样本|基础版|BGE 版|
 |---|---:|---:|

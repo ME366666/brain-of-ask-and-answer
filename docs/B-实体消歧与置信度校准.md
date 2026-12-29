@@ -2,7 +2,7 @@
 
 ## 运行
 
-本地双击 `start-relevance.cmd` 启动新版服务，双击 `check-relevance.cmd` 对比第七至十一批。依赖、离线模型和语料的准备步骤见 [NER 与 NLI](B-NER与NLI.md)。旧的 `check-ner-nli.cmd` 用于复现早期实验。默认 `EVIDENCE_CALIBRATION=off`，新入口单独设为 on，健康接口返回 `evidence_calibration`。
+本地双击 `tools/models/start-relevance.cmd` 启动新版服务，双击 `tools/tests/check-relevance.cmd` 对比第七至十一批。依赖、离线模型和语料的准备步骤见 [NER 与 NLI](B-NER与NLI.md)。旧的 `tools/tests/check-ner-nli.cmd` 用于复现早期实验。默认 `EVIDENCE_CALIBRATION=off`，新入口单独设为 on，健康接口返回 `evidence_calibration`。
 
 本次修改在本地 BGE 的精排后生效。关键词、向量和 RRF 排序不变。旧版由 `semantic_gate.decide` 提供，新版入口为 `relevance.decide`。线上未启用模型复核时走原规则。模型推理异常时拒答，评估遇到异常会停止。
 

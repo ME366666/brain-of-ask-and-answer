@@ -96,7 +96,8 @@ async def process(job, data, actor_id, synchronous=False):
         if not await lookup.filter(status="parsing").update(status="indexing"):
             raise DocumentError("interrupted")
         error = "index_failed"
-        await asyncio.to_thread(index_chunks, tenant, kb, await rows(tenant, kb), chunks)
+        if not config.BGE_COURSE:
+            await asyncio.to_thread(index_chunks, tenant, kb, await rows(tenant, kb), chunks)
         async with in_transaction():
             await ensure_grantable(tenant, kb)
             actor = await Account.filter(id=actor_id, tenant=tenant, active=True).first()
@@ -107,6 +108,9 @@ async def process(job, data, actor_id, synchronous=False):
                 raise DocumentError("interrupted")
             if config.COURSE:
                 key = await course_search.add_document(kb, job.name, actor_id, chunks)
+                if config.BGE_COURSE:
+                    from .enterprise import refresh
+                    await refresh(kb)
             await Document.create(tenant=tenant, kb_id=kb, doc_id=key, name=job.name,
                                   chunks=[c.model_dump() for c in chunks])
         return dict(id=key, name=job.name, status="ready", chunk_count=len(chunks), error_code=None)
@@ -134,6 +138,9 @@ async def discard(tenant, kb, key):
                                "WHERE document_id=%s AND kb_id=%s)) WHERE id=%s", key, kb, kb)
             await course.write("UPDATE knowledge_document SET parse_status='已移除' WHERE id=%s AND kb_id=%s",
                                key, kb)
+            if config.BGE_COURSE:
+                from .enterprise import refresh
+                await refresh(kb)
         await Document.update_or_create(tenant=tenant, kb_id=kb, doc_id=key,
                                         defaults={"removed": True, "chunks": [], "name": ""})
 

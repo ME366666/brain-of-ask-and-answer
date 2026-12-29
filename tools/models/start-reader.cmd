@@ -1,6 +1,6 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0..\.."
 set "GENERATION_MODE=extract"
 set "ANSWERABILITY_REVIEW=on"
 set "PYTHONUTF8=1"
@@ -10,4 +10,4 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-call start-sufficiency.cmd
+call "%~dp0start-sufficiency.cmd"

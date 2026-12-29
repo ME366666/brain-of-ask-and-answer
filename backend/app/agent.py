@@ -102,10 +102,15 @@ async def retrieve(w):
         if await library.scope(actor.tenant_id, req["kb_id"]).exists():
             lookup = library.search
 
-    async def search(query):
-        return await lookup(SearchIn(request_id=req["request_id"], user_id=actor.user_id,
+    async def search(query, original):
+        request = SearchIn(request_id=req["request_id"], user_id=actor.user_id,
                                      tenant_id=actor.tenant_id, kb_id=req["kb_id"],
-                                     query=query, top_k=req.get("top_k", 5)))
+                                     query=query, top_k=req.get("top_k", 5))
+        if config.BGE_COURSE and course_local and not original:
+            # Rewritten variants already expand the question. Reserve HyDE for the original.
+            from .services.course_search import search as course_search
+            return retrieval.validate_hits(request, await course_search(request, hypothesis=""))
+        return await lookup(request)
 
     w.batches = {}
     rows = None
@@ -115,11 +120,11 @@ async def retrieve(w):
         tables.CODE.search(w.tasks[i]) or re.search("灯|闪|亮|灭|常绿|常红", w.tasks[i])
         for i in w.pending
     )
-    if course_table or (config.MODE == "local" and (req["kb_id"] == "enterprise" or lookup == library.search)):
+    if (course_local and req["kb_id"] == config.ENTERPRISE_ID) or course_table or (config.MODE == "local" and (req["kb_id"] == config.ENTERPRISE_ID or lookup == library.search)):
         rows = await library.rows(actor.tenant_id, req["kb_id"])
     for i in w.pending:
         if rows is not None:
-            selected = tables.lookup(w.tasks[i], rows, req["kb_id"] == "enterprise")
+            selected = tables.lookup(w.tasks[i], rows, req["kb_id"] == config.ENTERPRISE_ID)
             if selected is not None:
                 w.exact.add(i)
                 w.batches[i] = (None, selected)
@@ -127,7 +132,7 @@ async def retrieve(w):
         group = [q for q in queries(w, i) if (i, q) not in w.seen]
         if group:
             w.seen.update((i, q) for q in group)
-            hits = await asyncio.gather(*(search(q) for q in group))
+            hits = await asyncio.gather(*(search(q, q == w.tasks[i]) for q in group))
             w.batches[i] = hits[0], retrieval.fused(hits)
     count = sum(len(batch[1]) for batch in w.batches.values())
     direct = sum(hits is None for hits,_ in w.batches.values())
@@ -137,7 +142,7 @@ async def retrieve(w):
 
 async def rerank(w):
     for i, (hits, docs) in w.batches.items():
-        if w.request["kb_id"] == "enterprise":
+        if w.request["kb_id"] == config.ENTERPRISE_ID:
             docs = tables.eligible(w.tasks[i], docs)
         if hits is None:
             chosen = docs
@@ -275,7 +280,7 @@ workflow = compile_agent()
 
 async def execute(initial, record):
     started = last = perf_counter()
-    w = Work(initial, config.GENERATION != "extract")
+    w = Work(initial, config.online_for(initial["kb_id"]))
     ids = {key: initial[key] for key in ("request_id", "session_id")}
     steps = []
     async for update in workflow.astream({"work": w}, stream_mode="updates"):
@@ -287,7 +292,7 @@ async def execute(initial, record):
         yield "progress", dict(**ids, **step.model_dump())
     report = AgentReport(steps=steps, calls=w.budget.calls, tokens=w.budget.used,
                          elapsed_ms=round((perf_counter()-started)*1000),
-                         mode=config.GENERATION, outcome=w.outcome)
+                         mode=config.GENERATION if w.online else "extract", outcome=w.outcome)
     result = Result(**ids, status=w.status, answer=w.answer, citations=w.evidence,
                     rounds=w.rounds, trace=[s.node for s in steps], agent=report)
     if record is not None:

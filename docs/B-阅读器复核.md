@@ -12,7 +12,7 @@ source .venv-mac/bin/activate
 python -m pip install -r requirements-hyde.txt
 ```
 
-Windows 沿用团队 Python 3.11 的 .venv 环境，安装相同依赖后使用 start-reader.cmd。缺模型时先按 [NER 与 NLI](B-NER与NLI.md) 准备数据，再运行 `python -m scripts.download_reader`。
+Windows 沿用团队 Python 3.11 的 .venv 环境，安装相同依赖后使用 tools/models/start-reader.cmd。缺模型时先按 [NER 与 NLI](B-NER与NLI.md) 准备数据，再运行 `python -m scripts.download_reader`。
 
 ## 接入与回退
 
@@ -26,7 +26,7 @@ Windows 沿用团队 Python 3.11 的 .venv 环境，安装相同依赖后使用 
 
 ## 第 16 批
 
-在已激活的虚拟环境执行以下命令。Windows 也可运行 check-reader.cmd。已附冻结排序时跳过重建。若缺少排序，在评测前设置 CMRC_BATCH 为 16 并运行 `python -m scripts.entity_candidates`。
+在已激活的虚拟环境执行以下命令。Windows 也可运行 tools/tests/check-reader.cmd。已附冻结排序时跳过重建。若缺少排序，在评测前设置 CMRC_BATCH 为 16 并运行 `python -m scripts.entity_candidates`。
 
 ```sh
 python -m scripts.verify_sufficiency_split

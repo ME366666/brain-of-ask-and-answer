@@ -2,7 +2,7 @@
 
 ## 操作入口
 
-双击 `start-sufficiency.cmd` 开启本地 BGE、NER、NLI、匹配校准和充分性检查。健康接口 `/api/health` 中的 `evidence_sufficiency` 应为 true。环境变量 `EVIDENCE_SUFFICIENCY=on` 会同时开启匹配校准。默认服务配置保持关闭。双击 `check-sufficiency.cmd` 对比第 11 至 15 批，结果写入本地 data 目录。
+双击 `tools/models/start-sufficiency.cmd` 开启本地 BGE、NER、NLI、匹配校准和充分性检查。健康接口 `/api/health` 中的 `evidence_sufficiency` 应为 true。环境变量 `EVIDENCE_SUFFICIENCY=on` 会同时开启匹配校准。默认服务配置保持关闭。双击 `tools/tests/check-sufficiency.cmd` 对比第 11 至 15 批，结果写入本地 data 目录。
 
 安装和模型准备参见 [NER 与 NLI](B-NER与NLI.md)。上版参见 [实体消歧与匹配校准](B-实体消歧与置信度校准.md)。本次复核只在本地 BGE 启用神经复核时使用，未改动任务一远程服务。复核本身使用规则，无需新增权重。
 

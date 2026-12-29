@@ -42,7 +42,9 @@ def download_validation():
 
 
 if __name__ == "__main__":
-    download_validation()
+    import sys
+    if "--model-only" not in sys.argv:
+        download_validation()
     fetch(SOURCE + "/tokenizer.json", MODEL / "tokenizer.json",
           "d24314ef7f0afd1b678c2e24c767e19f24f86b0e")
     fetch(SOURCE + "/onnx/model_q4.onnx", MODEL / "model_q4.onnx",

@@ -54,9 +54,13 @@ def check_hub(c, kb):
 
 
 def main():
-    env = dotenv_values(".env.course")
+    isolated = os.getenv("QA_ISOLATED_TEST") == "1"
+    env = dotenv_values("data/qa-isolated/.env.course" if isolated else ".env.course")
+    if isolated:
+        from scripts.check_dual_qa import config as test_config
+        assert test_config.DB_URL == env["DB_URL"] and test_config.VECTOR_DSN == env["VECTOR_DSN"]
     url = urlsplit(env["DB_URL"])
-    if url.hostname != "127.0.0.1" or url.port != 13306:
+    if url.hostname != "127.0.0.1" or url.port != (13307 if isolated else 13306):
         raise SystemExit("Expected local course compose settings")
     os.environ.update(QA_PROFILE="course", TASK1_KB_MAP="{}", DB_URL=env["DB_URL"].replace(":13306/", ":13307/"),
                       COURSE_ONLINE="0", DASHSCOPE_API_KEY="", GENERATION_MODE="extract")

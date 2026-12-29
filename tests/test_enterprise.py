@@ -130,7 +130,7 @@ def test_new_library_and_access_revocation(client):
     assert client.post("/api/chat",headers=auth,json=q).status_code==403
 
 
-def test_remote_grounding_without_network(client,monkeypatch):
+def test_enterprise_stays_local_even_in_online_mode(client,monkeypatch):
     from backend.app import deepseek
     monkeypatch.setattr(config, "GENERATION","deepseek")
     seen=[]
@@ -144,8 +144,9 @@ def test_remote_grounding_without_network(client,monkeypatch):
     monkeypatch.setattr(deepseek,"draft",draft)
     monkeypatch.setattr(deepseek,"audit",audit)
     reply=client.post("/api/chat",json={"kb_id":"enterprise","question":"ERR-3011 是什么？"}).json()
-    assert reply["status"]=="answered" and reply["answer"]=="RS485 通信超时 [1]"
-    assert seen==["draft","audit"]
+    assert reply["status"]=="answered" and "RS485 通信超时" in reply["answer"]
+    assert seen == [] and reply["agent"]["mode"] == "extract"
+    assert reply["agent"]["calls"] == 0
 
 
 def test_rebuild_and_masking():
@@ -181,3 +182,16 @@ def test_course_table_scope(monkeypatch):
     asyncio.run(run())
     assert work.exact == {0}
     assert work.evidence == [rows[0]]
+
+
+def test_dual_deepseek_requires_explicit_public_library(monkeypatch):
+    monkeypatch.setattr(config, "BGE_COURSE", True)
+    monkeypatch.setattr(config, "ENTERPRISE_ID", "209")
+    monkeypatch.setattr(config, "GENERATION", "deepseek")
+    monkeypatch.setattr(config, "DEEPSEEK_KBS", {"209", "210"})
+    monkeypatch.setattr(config, "API_KEY", "mock")
+    assert not config.online_for("209")
+    assert not config.online_for("207")
+    assert config.online_for("210")
+    monkeypatch.setattr(config, "API_KEY", "")
+    assert not config.online_for("210")

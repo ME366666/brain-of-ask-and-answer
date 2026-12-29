@@ -23,6 +23,9 @@ async def visible(actor):
     catalog = {row["id"]: row for row in rows}
     for key in BUILTINS.get(actor.tenant_id, set()):
         catalog[key] = {"id": key, "name": LABELS[key], "description": ""}
+    for key, item in catalog.items():
+        if key == config.ENTERPRISE_ID or (config.BGE_COURSE and not config.online_for(key)):
+            item["local_only"] = True
     return [catalog[key] for key in actor.kb_ids if key in catalog]
 
 
@@ -68,6 +71,9 @@ async def retire(tenant, kb_id):
         row = await locked(tenant, kb_id)
         if config.COURSE:
             await course.write("UPDATE knowledge_base SET status='停用' WHERE id=%s", row.id)
+            if config.BGE_COURSE:
+                from .enterprise import refresh
+                await refresh(row.id)
         row.retired_at = datetime.now(timezone.utc)
         row.cleanup_pending = True
         await row.save(update_fields=["retired_at", "cleanup_pending"])

@@ -2,7 +2,7 @@
 
 ## 本地运行
 
-双击根目录的 `start-ner-nli.cmd` 启动本地 BGE、SQLite 和原文摘录。该入口关闭 HyDE，将单轮输出预算设为 1200，便于引用较长的 CMRC 原文。团队默认预算未改。双击 `check-ner-nli.cmd` 复跑第 4 至 7 批，结果保存在 `data/semantic-v批号.md`，同名 CSV 和 JSON 提供逐题判定与分数。
+双击根目录的 `tools/models/start-ner-nli.cmd` 启动本地 BGE、SQLite 和原文摘录。该入口关闭 HyDE，将单轮输出预算设为 1200，便于引用较长的 CMRC 原文。团队默认预算未改。双击 `tools/tests/check-ner-nli.cmd` 复跑第 4 至 7 批，结果保存在 `data/semantic-v批号.md`，同名 CSV 和 JSON 提供逐题判定与分数。
 
 新环境在仓库根目录创建并激活虚拟环境后执行以下命令。模型与数据按固定版本下载，校验通过后保存在本地 data 目录。
 

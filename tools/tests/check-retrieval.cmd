@@ -1,6 +1,6 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0..\.."
 set "GENERATION_MODE=extract"
 set "SEARCH_MODE=local"
 set "PYTHONUTF8=1"

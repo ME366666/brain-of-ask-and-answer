@@ -158,6 +158,7 @@ class BaseCreate(DTO):
 
 class BaseInfo(BaseCreate):
     id: str
+    local_only: bool | None = None
 
 
 class BaseEdit(DTO):

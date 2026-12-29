@@ -4,12 +4,12 @@
 
 |入口|功能|
 |---|---|
-|[start-hyde.cmd](../start-hyde.cmd)|双击后等待服务就绪，打开 [问答页](http://127.0.0.1:8000/)，健康检查中 hyde 为 qwen。按 Ctrl+C 停止。|
-|[demo-hyde.cmd](../demo-hyde.cmd)|输入一个问题，同时查看生成的假设文本、两种策略的关键词及向量名次、融合顺序与真实原文。只用内置人事制度样本，空行退出。|
-|[check-heldout.cmd](../check-heldout.cmd)|在本机运行三组独立集对照。每五题报告进度。会覆盖 data 下的 cmrc-report.json、cmrc-details.csv 和 cmrc-summary.md。|
-|[start-bge.cmd](../start-bge.cmd)|沿用原有 BGE 启动方式。没有设置 HYDE_MODE 时默认关闭生成。|
+|[tools/models/start-hyde.cmd](../start-hyde.cmd)|双击后等待服务就绪，打开 [问答页](http://127.0.0.1:8000/)，健康检查中 hyde 为 qwen。按 Ctrl+C 停止。|
+|[tools/models/demo-hyde.cmd](../demo-hyde.cmd)|输入一个问题，同时查看生成的假设文本、两种策略的关键词及向量名次、融合顺序与真实原文。只用内置人事制度样本，空行退出。|
+|[tools/tests/check-heldout.cmd](../check-heldout.cmd)|在本机运行三组独立集对照。每五题报告进度。会覆盖 data 下的 cmrc-report.json、cmrc-details.csv 和 cmrc-summary.md。|
+|[tools/models/start-bge.cmd](../start-bge.cmd)|沿用原有 BGE 启动方式。没有设置 HYDE_MODE 时默认关闭生成。|
 
-启动脚本只监听本机端口。请勿同时启动两个 8000 端口服务。双击 start-hyde.cmd 时用本地 SQLite、BGE、Qwen 和原文摘录，不调用付费模型。使用本机脱敏样本，禁止将原演示身份直接用于公网。
+启动脚本只监听本机端口。请勿同时启动两个 8000 端口服务。双击 tools/models/start-hyde.cmd 时用本地 SQLite、BGE、Qwen 和原文摘录，不调用付费模型。使用本机脱敏样本，禁止将原演示身份直接用于公网。
 
 ## 设计与取舍
 
@@ -18,7 +18,7 @@
 1. BGE 本地检索接收有权限的查询。BM25 使用原有查询和切词。Qwen2.5-0.5B-Instruct 只看到问题和固定提示，不读取知识库、标签或历史原文。
 2. [生成器](../backend/app/ai/hyde.py) 用 ONNX Runtime 在 CPU 上逐词解码，复用注意力键值缓存，贪心生成最多 40 个 token。最多保留问题首尾共 240 个字符。请求排队和解码共享 12 秒软时限，在 token 间检查，不能中断单次底层计算。
 3. [向量检索](../backend/app/ai/vector_store.py) 以文档形式单独编码假设段落，以查询形式编码原问及原有情境扩展。两者归一化后按原问 70%、假设 30% 混合，再归一化检索。生成失败、过短、重复原问或仍是问句时退回原查询。检索失败可能引发下一轮改写，每轮都可能重新生成。
-4. 假设文本无法直接产生证据编号，不进入精排问题、回答、引用、聊天库或持久化文档向量。最终证据只能从当前租户和知识库取回。demo-hyde.cmd 会显式展示假设段落用于课堂解释，不要把它当作真实制度。已有 HTTP 适配器继续发送约定的查询，不向任务一发送本地生成内容。
+4. 假设文本无法直接产生证据编号，不进入精排问题、回答、引用、聊天库或持久化文档向量。最终证据只能从当前租户和知识库取回。tools/models/demo-hyde.cmd 会显式展示假设段落用于课堂解释，不要把它当作真实制度。已有 HTTP 适配器继续发送约定的查询，不向任务一发送本地生成内容。
 
 本机模型来自 [Qwen2.5 ONNX 转换版](https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/tree/22942cb7d7ba4cc81bb4673549ca4d4614469b5e)。生成可能包含虚构流程或遗漏条件，混合向量能限制偏移，不能保证检索精度提升。
 
@@ -53,8 +53,8 @@ py -3.11 start.py --setup
 .\.venv\Scripts\python.exe -m pip install -r requirements-hyde.txt
 .\.venv\Scripts\python.exe -m scripts.download_bge
 .\.venv\Scripts\python.exe -m scripts.download_hyde
-.\demo-hyde.cmd
-.\check-heldout.cmd
+.\tools/models/demo-hyde.cmd
+.\tools/tests/check-heldout.cmd
 ```
 
 已有 JSON 时可运行 `.\.venv\Scripts\python.exe -m scripts.heldout_report` 重建 Markdown 和 CSV，无需再做推理。完整测试所需的临时 pgvector 环境见 [检索说明](B-检索与评测.md)。

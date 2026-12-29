@@ -23,6 +23,9 @@ async def lifespan(app):
             from .ai.local import segmenter
             segmenter().initialize()
             from .services.course import sync_catalog
+            if config.BGE_COURSE:
+                from .services.enterprise import prepare
+                await prepare()
             await sync_catalog()
         # A previous worker cannot resume its in-memory upload.
         await DocumentJob.filter(status__in=["parsing", "indexing"]).update(status="failed", error_code="interrupted")
@@ -52,10 +55,10 @@ async def health():
             "evidence_calibration": review and config.EVIDENCE_CALIBRATION,
             "answerability_review": review and config.ANSWERABILITY_REVIEW,
             "evidence_sufficiency": review and config.EVIDENCE_SUFFICIENCY,
-            "hyde": config.HYDE_MODE if config.MODE == "local" and config.RETRIEVAL_ENGINE == "bge" else "off",
-            "retrieval_engine": config.RETRIEVAL_ENGINE if config.MODE == "local" else config.MODE,
+            "hyde": config.HYDE_MODE if (config.MODE == "local" or config.BGE_COURSE) and config.RETRIEVAL_ENGINE == "bge" else "off",
+            "retrieval_engine": config.RETRIEVAL_ENGINE if (config.MODE == "local" or config.BGE_COURSE) else config.MODE,
             "vector_store": config.VECTOR_STORE if config.COURSE or (config.MODE == "local" and config.RETRIEVAL_ENGINE == "bge") else None,
-            "embedding": ("text-embedding-v4" if config.EMBED_KEY else "demo-lexical" if config.DEMO_VECTORS else "bm25-only") if config.COURSE else None,
+            "embedding": ("bge-small-zh-v1.5" if config.BGE_COURSE else "text-embedding-v4" if config.EMBED_KEY else "demo-lexical" if config.DEMO_VECTORS else "bm25-only") if config.COURSE else None,
             "store": config.DB_URL.split(":")[0], "generation": config.GENERATION,
             "model": config.MODEL if config.GENERATION != "extract" else None}
 

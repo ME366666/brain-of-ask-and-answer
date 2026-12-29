@@ -69,8 +69,11 @@ async def nearest(kb, vector, limit, docs, *, demo=False):
     return result
 
 
-async def search(req):
+async def search(req, *, hypothesis=None):
     docs = await chunks(req.tenant_id, req.kb_id)
+    if config.BGE_COURSE:
+        # Reuse the same scoped BM25, HyDE and pgvector snapshot as the local pipeline.
+        return await asyncio.to_thread(local.search, req, docs, hypothesis=hypothesis)
     bm25 = await asyncio.to_thread(keyword, req, docs) if docs else []
     vector = []
     if docs and config.EMBED_KEY:

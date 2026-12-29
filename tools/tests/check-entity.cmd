@@ -1,6 +1,6 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0..\.."
 set "PYTHONUTF8=1"
 set "CMRC_BATCH=4"
 set "PY=.venv\Scripts\python.exe"

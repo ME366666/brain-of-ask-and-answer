@@ -71,7 +71,7 @@ async def generate(state: QAState):
     evidence = state["evidence"]
     if not evidence:
         return {"draft": "", "claims": []}
-    if config.GENERATION == "extract":
+    if not config.online_for(state.get("kb_id")):
         draft = await generation.chain.ainvoke(evidence)
         size = len(draft)
         if size > config.ROUND_LIMIT or state["used"] + size > config.TOTAL_LIMIT:
@@ -91,7 +91,7 @@ async def generate(state: QAState):
 
 
 async def verify(state: QAState):
-    if config.GENERATION == "extract":
+    if not config.online_for(state.get("kb_id")):
         passed = validation.supported(state["draft"], state["evidence"])
         return {"verified": passed, "answer": state["draft"] if passed else ""}
 

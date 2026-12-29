@@ -1,6 +1,6 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0..\.."
 set "PYTHONUTF8=1"
 set "PY=.venv\Scripts\python.exe"
 for %%v in (7 8 9 10 11) do (

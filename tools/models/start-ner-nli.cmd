@@ -1,6 +1,6 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0..\.."
 set "GENERATION_MODE=extract"
 set "HYDE_MODE=off"
 set "ENTITY_REVIEW=neural"
@@ -12,4 +12,4 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-call start-bge.cmd
+call "%~dp0start-bge.cmd"

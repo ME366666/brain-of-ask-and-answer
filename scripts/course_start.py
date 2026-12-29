@@ -13,6 +13,11 @@ COMPOSE = ["docker", "compose", "--env-file", ".env.course", "-f", "compose.cour
 PYTHON = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
+BUNDLED = ROOT / "runtime/python.exe"
+if BUNDLED.is_file():
+    PYTHON = BUNDLED
+
+
 def run(*args):
     subprocess.run(args, check=True, cwd=ROOT)
 
@@ -20,12 +25,16 @@ def run(*args):
 def dependencies():
     if sys.version_info[:2] != (3, 11) or sys.maxsize < 2**32:
         raise SystemExit("请安装 64 位 Python 3.11，并检查项目虚拟环境版本。")
+    if PYTHON == BUNDLED:
+        return
     stamp = ROOT / ".venv/course-requirements.txt"
-    digest = hashlib.sha256((ROOT / "requirements.txt").read_bytes()).hexdigest()
+    digest = hashlib.sha256(b"".join((ROOT / n).read_bytes()
+                                     for n in ("requirements.txt", "requirements-bge.txt"))).hexdigest()
     if PYTHON.exists() and stamp.is_file() and stamp.read_text() == digest:
         return
     print("正在准备 Python 环境，首次安装需要联网，请稍候。", flush=True)
     run(sys.executable, "start.py", "--setup")
+    run(PYTHON, "-m", "pip", "install", "-r", "requirements-bge.txt")
     stamp.write_text(digest)
 
 
@@ -49,6 +58,8 @@ def docker_ready():
 def main():
     os.chdir(ROOT)
     os.environ.update(PYTHONUTF8="1", QA_PROFILE="course")
+    os.environ.update(QA_DUAL_BGE="1", QA_AGENTIC="on", LANGSMITH_TRACING="false",
+                      LANGCHAIN_TRACING_V2="false", COURSE_ONLINE="0")
     dependencies()
     docker_ready()
     if not (ROOT / ".env.course").exists():
@@ -63,8 +74,17 @@ def main():
                  "QA_JWT_SECRET", "SEARCH_MODE", "TASK1_URL", "TASK1_KB_MAP", "VECTOR_STORE", "RETRIEVAL_ENGINE", "QA_AGENTIC",
                  "COURSE_DEMO_VECTORS", "COURSE_ONLINE", "DASHSCOPE_API_KEY", "DASHSCOPE_WORKSPACE", "EVALUATION_TOKEN", "EVALUATION_KBS"):
         os.environ.pop(name, None)
+    os.environ.update(QA_AGENTIC="on", COURSE_ONLINE="0", QA_ALLOW_DEMO="0", ENTITY_REVIEW="rules")
+    models = ROOT / "data/models"
+    if not all(any(models.glob(name + "/*/model_quantized.onnx"))
+               for name in ("bge-small-zh-v1.5", "bge-reranker-base")):
+        run(PYTHON, "-m", "scripts.download_bge")
+    if not any(models.glob("Qwen2.5-0.5B-Instruct/*/model_q4.onnx")):
+        run(PYTHON, "-m", "scripts.download_hyde", "--model-only")
     run(*COMPOSE, "up", "-d", "--wait")
-    run(PYTHON, "-m", "scripts.course_check")
+    run(PYTHON, "-m", "scripts.dual_check")
+    if "--check" in sys.argv:
+        return
     run(PYTHON, "-m", "scripts.course_admin", "--if-missing")
     port = str(int(os.getenv("COURSE_APP_PORT", "8000")))
     print(f"打开 http://127.0.0.1:{port}/ ，按 Ctrl+C 停止问答服务。", flush=True)

@@ -40,10 +40,12 @@ function selectBase(id) {
   kb.value = id
   reset()
 }
+const activeHealth = computed(() => bases.value.find(b => b.id === kb.value)?.local_only
+  ? {...health.value, generation: 'extract', model: null} : health.value)
 const ready = computed(() => bases.value.length > 0)
 const samples = computed(() => kb.value === 'hr' || kb.value === '207' ? [
   '年休假需要提前几天申请？','请两天假需要谁审批？','漏打卡怎么补卡？','研发岗位试用期工资是多少？', ...(health.value?.agentic ? ['婚假有多少天？研发岗位试用期工资是多少？','病假需要哪些材料？申请病假要提前几天？'] : [])
-] : kb.value==='enterprise' ? [
+] : (kb.value==='enterprise' || bases.value.some(b=>b.id===kb.value && b.name==='企业实训资料')) ? [
   'ERR-3011 的触发条件是什么？','NET 慢闪是什么意思？',
   '普通员工去北京出差住宿上限是多少？','ERR-5021 怎么处理？整机质保多久？'
 ] : kb.value==='fixture' ? ['试用期员工如何申请年假？','年休假要提前几天申请？'] : [])
@@ -266,7 +268,7 @@ onUnmounted(() => {
       </section>
       <WelcomePanel :empty="!rows.length" :kb="kb" :ready="ready" :samples="samples" :busy="busy"
         @ask="submit" @refresh="loadAccess()">
-        <QueryComposer ref="composer" v-model="input" :bases="bases" :kb="kb" :busy="busy" :health="health"
+        <QueryComposer ref="composer" v-model="input" :bases="bases" :kb="kb" :busy="busy" :health="activeHealth"
           :error="error" @select="selectBase" @send="submit" @dismiss="error=''" />
       </WelcomePanel>
     </main>

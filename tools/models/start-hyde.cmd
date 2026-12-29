@@ -1,6 +1,6 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0..\.."
 set "HYDE_MODE=qwen"
 set "GENERATION_MODE=extract"
 set "PYTHONUTF8=1"
@@ -10,4 +10,4 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-call start-bge.cmd
+call "%~dp0start-bge.cmd"
