@@ -33,33 +33,43 @@ function page(storage = {}) {
   }
   w.Element.prototype.scrollIntoView = function () {}
   w.TextDecoder = TextDecoder
-  w.fetch = (url, opts) =>
+  w.fetch = (url, opts = {}) =>
     new Promise((resolve) => {
       const id = calls.length
       calls.push(url)
       pending.set(id, resolve)
-      bridge.stdin.write(JSON.stringify({ url, id, ...opts }) + '\n')
+      const send = request => bridge.stdin.write(JSON.stringify({ url, id, ...request }) + '\n')
+      if (opts.body instanceof w.FormData) {
+        const file = opts.body.get('file')
+        const reader = new w.FileReader()
+        reader.onload = () => send({ ...opts, body: undefined, file: { name: file.name, text: reader.result } })
+        reader.readAsText(file)
+      } else send(opts)
     })
   w.eval(fs.readFileSync('backend/web' + new URL(d.querySelector('script').src).pathname, 'utf8'))
   return w
 }
-test('编译页面与真实接口联调', async (t) => {
-  t.after(() => bridge.stdin.end())
-  let w = page()
-  const one = (s) => w.document.querySelector(s)
-  const all = (s) => [...w.document.querySelectorAll(s)]
+test.after(() => bridge.stdin.end())
+function controls(currentWindow) {
+  const one = (s) => currentWindow().document.querySelector(s)
+  const all = (s) => [...currentWindow().document.querySelectorAll(s)]
   const click = (s) => one(s).click()
   const wait = async (fn) => {
     for (let i = 0; i < 500; i++) {
       if (fn()) return
       await new Promise((r) => setTimeout(r, 10))
     }
-    assert.fail(String(fn) + ' ' + w.document.body.textContent)
+    assert.fail(String(fn) + ' ' + currentWindow().document.body.textContent)
   }
   const fill = (el, value, type = 'input') => {
     el.value = value
-    el.dispatchEvent(new w.Event(type, { bubbles: true }))
+    el.dispatchEvent(new el.ownerDocument.defaultView.Event(type, { bubbles: true }))
   }
+  return { one, all, wait, click, fill }
+}
+test('编译页面与真实接口联调', async () => {
+  let w = page()
+  const { one, all, wait, click, fill } = controls(() => w)
   await wait(() => one('.gate .link'))
   click('.gate .link')
   await wait(() => one('input[autocomplete=new-password]'))
@@ -73,12 +83,11 @@ test('编译页面与真实接口联调', async (t) => {
   w.dispatchEvent(new w.Event('focus'))
   await wait(() => one('.examples button'))
   click('header .act')
-  await wait(() => one('input[type=file]'))
-  const viewDocs = () => one('input[type=file]').parentElement.querySelector('button')
-  await wait(() => !viewDocs().disabled)
-  viewDocs().click()
+  await wait(() => one('.kb-row .upload-docs'))
+  assert.equal(one('.new-library'), null)
+  click('.kb-row .upload-docs')
   await wait(() => w.document.body.textContent.includes('考勤与请假管理办法'))
-  fill(one('input[list=kb-ids]'), 'fixture')
+  click('.docs-dialog .icon-btn')
   await wait(() => !w.document.body.textContent.includes('考勤与请假管理办法'))
   w.location.hash = '#/'
   await wait(() => one('.examples button'))
@@ -282,4 +291,81 @@ test('编译页面与真实接口联调', async (t) => {
   w = original
   w.dispatchEvent(new w.Event('focus'))
   await wait(() => !one('article') && !current())
+})
+
+test('知识库弹窗创建后直接上传、编辑和设置成员权限', async () => {
+  const w = page()
+  const { one, all, wait, click, fill } = controls(() => w)
+  await wait(() => one('.gate .link'))
+  click('.gate .link')
+  await wait(() => one('input[autocomplete=new-password]'))
+  fill(one('input'), 'library-owner')
+  all('input[type=password]').forEach(el => fill(el, 'temporary-test'))
+  click('.gate button[type=submit]')
+  await wait(() => one('.welcome .link'))
+  const uid = JSON.parse(w.localStorage.getItem('qa.profile')).id
+  await w.fetch('fixture-admin', { uid })
+  const employee = await w.fetch('/api/auth/register', { method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ username:'library-guest', password:'temporary-test' }) })
+  const guest = await employee.json()
+  click('header .act')
+  await wait(() => one('.new-library'))
+  assert.equal(one('.kb-editor'), null)
+  click('.new-library')
+  await wait(() => one('.kb-editor[open] input'))
+  fill(one('.kb-editor input'), '   ')
+  await wait(() => one('.kb-editor button[type=submit]').disabled)
+  click('.kb-editor .cancel')
+  await wait(() => !one('.kb-editor'))
+  assert.equal(one('.kb-row'), null)
+  click('.new-library')
+  await wait(() => one('.kb-editor[open] input'))
+  assert.equal(one('.kb-editor input').value, '')
+  fill(one('.kb-editor input'), ' 晋升制度 ')
+  fill(one('.kb-editor textarea'), '岗位晋升条件')
+  const submit = '.kb-editor button[type=submit]'
+  await wait(() => !one(submit).disabled)
+  const fetch = w.fetch
+  w.fetch = async () => new Response('{"detail":"保存失败"}', { status: 503 })
+  click(submit)
+  await wait(() => one('.kb-editor[open] [role=alert]'))
+  assert.equal(one('.kb-editor textarea').value, '岗位晋升条件')
+  w.fetch = fetch
+  click(submit)
+  click(submit)
+  await wait(() => one('.docs-dialog[open] input') && !one('.choose-file').disabled && one('.kb-row'))
+  assert.equal(one('.kb-editor'), null)
+  assert.equal(all('.kb-row').length, 1)
+  assert.equal(one('.docs-dialog strong').textContent, '晋升制度')
+  const kb = one('.kb-id').title
+  const file = new w.File(['岗位晋升须在每年四月提交申请。'], '说明.txt', { type: 'text/plain' })
+  const picker = one('.docs-dialog input[type=file]')
+  Object.defineProperty(picker, 'files', { value: [file] })
+  picker.dispatchEvent(new w.Event('change', { bubbles: true }))
+  await wait(() => one('.doc-row .ready'))
+  assert.equal(one('.doc-row strong').textContent, file.name)
+  assert(calls.includes('/api/knowledge-bases/' + kb + '/documents?background=true'))
+  assert(!calls.some(url => url.includes('/' + kb + '/members/')))
+  click('.docs-dialog .icon-btn')
+  await wait(() => !one('.docs-dialog'))
+  click('.kb-row .edit-library')
+  await wait(() => one('.kb-editor[open] input'))
+  assert.equal(one('.kb-editor input').value, '晋升制度')
+  fill(one('.kb-editor input'), '晋升规则')
+  click(submit)
+  await wait(() => one('.kb-row h3')?.textContent.includes('晋升规则'))
+  assert.equal(one('.docs-dialog'), null)
+  click('.kb-row .upload-docs')
+  await wait(() => one('.doc-row .ready'))
+  assert.equal(one('.doc-row strong').textContent, file.name)
+  click('.docs-dialog .icon-btn')
+  await wait(() => !one('.docs-dialog'))
+  click('.kb-row .member-access')
+  await wait(() => one('.access-dialog[open] select'))
+  assert(one('.access-dialog button[type=submit]').disabled)
+  fill(one('.access-dialog select'), guest.id, 'change')
+  await wait(() => !one('.access-dialog button[type=submit]').disabled)
+  click('.access-dialog button[type=submit]')
+  await wait(() => !one('.access-dialog') && one('.admin > .ok')?.textContent.includes('library-guest'))
+  assert(calls.includes('/api/knowledge-bases/' + kb + '/members/' + guest.id))
 })
