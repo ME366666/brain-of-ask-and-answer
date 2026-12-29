@@ -53,6 +53,7 @@ VECTOR_DSN=postgresql://postgres:{pgpass}@127.0.0.1:5432/ai_rag_vector
 QA_JWT_SECRET={jwt}
 QA_ALLOW_DEMO=0
 QA_PROFILE=course
+QA_AGENTIC=on
 GENERATION_MODE=extract
 SEARCH_MODE=course
 VECTOR_STORE=pgvector

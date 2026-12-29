@@ -4,6 +4,8 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from tortoise.transactions import in_transaction
 
+from .. import config
+from ..services import course
 from ..accounts import Account, resolve
 from ..identity import security
 from ..schemas import DTO
@@ -50,6 +52,8 @@ async def change_role(id: str, body: RoleChange, actor=Depends(admin)) -> Profil
             raise HTTPException(404, "用户不存在")
         if user.role == "admin" and body.role == "employee" and len(admins) == 1:
             raise HTTPException(409, "至少保留一名在用管理员")
+        if config.COURSE:
+            await course.role(user.id, body.role)
         user.role = body.role
         await user.save(update_fields=["role"])
         return Profile.model_validate(user, from_attributes=True)

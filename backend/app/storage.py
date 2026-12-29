@@ -1,5 +1,7 @@
 """C 负责会话持久化。只落库最终答复，不保存草稿或推送中的残缺正文。"""
 import uuid
+from . import config
+from .services import course
 from fastapi import HTTPException
 from tortoise import Model, fields
 from tortoise.transactions import in_transaction
@@ -64,8 +66,11 @@ async def prepare(actor: Identity, ask: Ask):
         if session.kb_id != ask.kb_id:
             raise HTTPException(409, "切换知识库后请新建会话")
     else:
-        session = await Session.create(id=uuid.uuid4().hex, tenant=actor.tenant_id,
-                                       owner=actor.user_id, kb_id=ask.kb_id, title=ask.question[:40])
+        async with in_transaction():
+            session = await Session.create(id=uuid.uuid4().hex, tenant=actor.tenant_id,
+                                           owner=actor.user_id, kb_id=ask.kb_id, title=ask.question[:40])
+            if config.COURSE:
+                await course.new_session(session)
     previous = await recent_context(session.id)
     return dict(managed_corpus=True, actor=actor, session_id=session.id, kb_id=session.kb_id,
                 request_id=uuid.uuid4().hex, question=ask.question, previous=previous,
@@ -76,3 +81,5 @@ async def save(question: str, result: Result, summary: Trace):
         turn = await Turn.create(session_id=result.session_id, request_id=result.request_id,
                                  question=question, result=result.model_dump())
         await RunLog.create(turn=turn, summary=summary.model_dump())
+        if config.COURSE:
+            await course.record(question, turn.result, summary.latency_ms)

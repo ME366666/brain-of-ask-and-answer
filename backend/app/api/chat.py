@@ -13,7 +13,8 @@ from ..services import knowledge_hub
 from ..identity import current, security
 from ..models.document import Feedback
 from ..schemas import Ask, DTO, Identity, Result
-from ..services import library
+from tortoise.transactions import in_transaction
+from ..services import course, library
 from ..services.chat import checked_events, interrupted, recheck
 from ..services.observability import Run
 
@@ -36,7 +37,10 @@ async def feedback(request_id: str, body: Rating, actor: Identity = Depends(curr
         hidden = await library.removed(actor.tenant_id, kb)
         if library.redacted(turn.result, hidden)["status"] != "answered":
             raise HTTPException(404, "引用资料已移除")
-    await Feedback.update_or_create(request_id=request_id, defaults=body.model_dump())
+    async with in_transaction():
+        if config.COURSE:
+            await course.feedback(request_id, actor.user_id, body)
+        await Feedback.update_or_create(request_id=request_id, defaults=body.model_dump())
     return body
 
 

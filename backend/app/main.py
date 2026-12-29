@@ -20,12 +20,15 @@ from .api.knowledge_bases import router as catalog_router
 
 @asynccontextmanager
 async def lifespan(app):
-    await Tortoise.init(**config.orm_options(["backend.app.storage", "backend.app.accounts", "backend.app.models.knowledge_base",
-                                               "backend.app.models.document"]))
-    await Tortoise.generate_schemas(safe=True)
-    # Single-process local server: a previous worker cannot resume its in-memory upload.
-    await DocumentJob.filter(status__in=["parsing", "indexing"]).update(status="failed", error_code="interrupted")
+    from .settings import TORTOISE_ORM
+    await Tortoise.init(**TORTOISE_ORM)
     try:
+        await Tortoise.generate_schemas(safe=True)
+        if config.COURSE:
+            from .services.course import sync_catalog
+            await sync_catalog()
+        # A previous worker cannot resume its in-memory upload.
+        await DocumentJob.filter(status__in=["parsing", "indexing"]).update(status="failed", error_code="interrupted")
         yield
     finally:
         await Tortoise.close_connections()
@@ -58,7 +61,8 @@ async def health():
             "evidence_sufficiency": review and config.EVIDENCE_SUFFICIENCY,
             "hyde": config.HYDE_MODE if config.MODE == "local" and config.RETRIEVAL_ENGINE == "bge" else "off",
             "retrieval_engine": config.RETRIEVAL_ENGINE if config.MODE == "local" else config.MODE,
-            "vector_store": config.VECTOR_STORE if config.MODE == "local" and config.RETRIEVAL_ENGINE == "bge" else None,
+            "vector_store": config.VECTOR_STORE if config.COURSE or (config.MODE == "local" and config.RETRIEVAL_ENGINE == "bge") else None,
+            "embedding": ("text-embedding-v4" if config.EMBED_KEY else "bm25-only") if config.COURSE else None,
             "store": config.DB_URL.split(":")[0], "generation": config.GENERATION,
             "model": config.MODEL if config.GENERATION == "deepseek" else None}
 

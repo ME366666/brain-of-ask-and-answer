@@ -4,6 +4,8 @@ import secrets
 import time
 import uuid
 
+from . import config
+from .settings import JWT_ALGORITHM, JWT_EXPIRE_HOURS
 import jwt
 from fastapi import HTTPException
 from tortoise import Model, fields
@@ -11,8 +13,8 @@ from tortoise import Model, fields
 SECRET = os.getenv("QA_JWT_SECRET") or secrets.token_hex(32)
 if len(SECRET.encode()) < 32:
     raise RuntimeError("QA_JWT_SECRET must contain at least 32 bytes")
-TTL = 3600
-ALLOW_DEMO = os.getenv("QA_ALLOW_DEMO", "1") == "1"
+TTL = JWT_EXPIRE_HOURS * 3600 if config.COURSE else 3600
+ALLOW_DEMO = not config.COURSE and os.getenv("QA_ALLOW_DEMO", "1") == "1"
 
 
 class Account(Model):
@@ -36,8 +38,15 @@ class Membership(Model):
 
 
 async def refresh_access(user):
+    if config.COURSE:
+        from .services.course import check_account
+        await check_account(user)
     user.kb_ids = await Membership.filter(account_id=user.id, tenant=user.tenant).order_by(
         "kb_id").values_list("kb_id", flat=True)
+    if config.COURSE:
+        from .services.course import catalog
+        enabled = {str(k["id"]) for k in await catalog()}
+        user.kb_ids = [k for k in user.kb_ids if k in enabled]
 
 
 class LoginSession(Model):
@@ -51,8 +60,8 @@ async def issue(account):
     sid = uuid.uuid4().hex
     await LoginSession.filter(expires__lte=now).delete()
     await LoginSession.create(id=sid, account=account, expires=now + TTL)
-    return jwt.encode({"sub": account.id, "jti": sid, "iat": now, "exp": now + TTL},
-                      SECRET, algorithm="HS256")
+    return jwt.encode({"sub": str(account.id), "role": "ADMIN" if account.role == "admin" else "USER", "jti": sid, "iat": now, "exp": now + TTL},
+                      SECRET, algorithm=JWT_ALGORITHM)
 
 
 async def resolve(auth):
@@ -60,7 +69,7 @@ async def resolve(auth):
     if not auth:
         raise denied
     try:
-        claims = jwt.decode(auth.credentials, SECRET, algorithms=["HS256"],
+        claims = jwt.decode(auth.credentials, SECRET, algorithms=[JWT_ALGORITHM],
                             options={"require": ["sub", "jti", "iat", "exp"]})
     except jwt.InvalidTokenError:
         raise denied from None

@@ -1,0 +1,121 @@
+"""Bridge teacher-owned tables and the app's revocation, ACL and replay records.
+
+All writes use the current Tortoise transaction. Numeric source IDs remain
+strings on the HTTP boundary. Never turn an external UUID into a numeric ID.
+"""
+from datetime import timedelta
+from fastapi import HTTPException
+from tortoise import connections
+
+from ..common.times import now
+
+
+async def rows(sql, *params):
+    return await connections.get("default").execute_query_dict(sql, list(params))
+
+
+async def write(sql, *params):
+    return await connections.get("default").execute_query(sql, list(params))
+
+
+async def insert(sql, *params):
+    return await connections.get("default").execute_insert(sql, list(params))
+
+
+async def register(name, digest):
+    return str(await insert("INSERT INTO `user` (username,password,name,role,status) "
+                            "VALUES (%s,%s,%s,'USER','NORMAL')", name, digest, name))
+
+
+async def check_account(account):
+    data = await rows("SELECT username,password,role,status FROM `user` WHERE id=%s", account.id)
+    if (not data or data[0]["status"] != "NORMAL" or data[0]["username"] != account.username
+            or data[0]["password"] != account.password_hash or data[0]["role"] not in ("ADMIN", "USER")):
+        raise HTTPException(401, "账号已停用或登录信息已变化")
+    account.role = "admin" if data[0]["role"] == "ADMIN" else "employee"
+
+
+async def role(user_id, value):
+    await write("UPDATE `user` SET role=%s WHERE id=%s AND status='NORMAL'",
+                "ADMIN" if value == "admin" else "USER", user_id)
+
+
+async def catalog():
+    return await rows("SELECT id,name,description,create_user_id FROM knowledge_base WHERE status='正常'")
+
+
+async def sync_catalog():
+    from ..models.knowledge_base import KnowledgeBase
+    enabled = await catalog()
+    stale = KnowledgeBase.filter(tenant="demo", retired_at__isnull=True)
+    if enabled:
+        stale = stale.exclude(id__in=[str(k["id"]) for k in enabled])
+    await stale.update(retired_at=now())
+    for item in enabled:
+        await KnowledgeBase.update_or_create(
+            id=str(item["id"]), tenant="demo",
+            defaults=dict(name=item["name"], description=item["description"] or "",
+                          created_by=str(item["create_user_id"] or 0), retired_at=None))
+
+
+async def new_base(actor, data):
+    kb = await insert("INSERT INTO knowledge_base (name,description,create_user_id) VALUES (%s,%s,%s)",
+                      data["name"], data["description"], actor.id)
+    app = await insert("INSERT INTO qa_app (name,app_code,create_user_id) VALUES (%s,%s,%s)",
+                       data["name"], f"qa-{kb}", actor.id)
+    await insert("INSERT INTO qa_app_kb (app_id,kb_id) VALUES (%s,%s)", app, kb)
+    return str(kb)
+
+
+async def new_session(session):
+    apps = await rows("SELECT a.id FROM qa_app a JOIN qa_app_kb b ON b.app_id=a.id "
+                      "JOIN knowledge_base k ON k.id=b.kb_id WHERE b.kb_id=%s "
+                      "AND a.status='正常' AND k.status='正常' ORDER BY a.id LIMIT 1", session.kb_id)
+    if not apps:
+        raise HTTPException(409, "知识库尚未关联启用的问答应用")
+    await insert("INSERT INTO chat_session (session_no,app_id,user_id,title) VALUES (%s,%s,%s,%s)",
+                 session.id, apps[0]["id"], session.owner, session.title)
+
+
+async def record(question, result, latency=None):
+    sessions = await rows("SELECT id,user_id,app_id FROM chat_session WHERE session_no=%s FOR UPDATE",
+                          result["session_id"])
+    s = sessions[0]
+    sid = s["id"]
+    await insert("INSERT INTO chat_message (session_id,role,content) VALUES (%s,'user',%s)", sid, question)
+    mid = await insert("INSERT INTO chat_message (session_id,role,content,finish_reason,cost_millis) "
+                       "VALUES (%s,'assistant',%s,%s,%s)", sid, result["answer"], result["status"], latency)
+    await write("UPDATE chat_session SET message_count=message_count+2,update_time=NOW() WHERE id=%s", sid)
+    steps = (result.get("agent") or {}).get("steps") or [{"node": n} for n in result["trace"]]
+    count = len(steps)
+    end = now().replace(tzinfo=None)
+    status = "已完成" if result["status"] in ("answered", "refused") else "运行失败"
+    run = await insert(
+        "INSERT INTO agent_run (run_no,app_id,session_id,message_id,user_id,run_type,run_status,current_step,"
+        "total_step,retrieve_count,rewrite_count,output_summary,start_time,end_time,cost_millis) "
+        "VALUES (%s,%s,%s,%s,%s,'Agentic问答',%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+        result["request_id"], s["app_id"], sid, mid, s["user_id"], status, count, count,
+        sum(x["node"] == "retrieve" for x in steps), sum(x["node"] == "rewrite" for x in steps),
+        result["status"], end - timedelta(milliseconds=latency or 0), end, latency)
+    await write("UPDATE chat_message SET agent_run_id=%s WHERE id=%s", run, mid)
+    for i, step in enumerate(steps, 1):
+        await insert("INSERT INTO agent_step (run_id,step_index,step_name,node_name,step_status,cost_millis) "
+                     "VALUES (%s,%s,%s,%s,%s,%s)", run, i, step["node"], step["node"],
+                     status if i == count else "已完成", step.get("ms"))
+    for rank, c in enumerate(result["citations"], 1):
+        await insert("INSERT INTO message_reference (message_id,chunk_id,document_id,chunk_content,rank_no) "
+                     "VALUES (%s,%s,%s,%s,%s)", mid, int(c["chunk_id"]), int(c["doc_id"]), c["text"], rank)
+
+
+async def feedback(rid, uid, body):
+    runs = await rows("SELECT message_id FROM agent_run WHERE run_no=%s AND user_id=%s FOR UPDATE", rid, uid)
+    if not runs:
+        raise HTTPException(404, "运行记录不存在")
+    mid = runs[0]["message_id"]
+    values = ("点赞" if body.rating == "up" else "点踩", body.comment, mid, uid)
+    if await rows("SELECT id FROM message_feedback WHERE message_id=%s AND user_id=%s", mid, uid):
+        await write("UPDATE message_feedback SET feedback_type=%s,reason=%s WHERE message_id=%s AND user_id=%s",
+                    *values)
+    else:
+        await insert("INSERT INTO message_feedback (feedback_type,reason,message_id,user_id) VALUES (%s,%s,%s,%s)",
+                     *values)

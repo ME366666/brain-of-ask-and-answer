@@ -70,7 +70,7 @@ async def plan(w):
 def queries(w, i):
     task = w.tasks[i]
     if w.rounds == 1:
-        return list(dict.fromkeys(variants(task))) if config.MODE == "local" else [task]
+        return list(dict.fromkeys(variants(task))) if config.MODE in ("local", "course") else [task]
     if w.hint and i == w.pending[0]:
         rewritten = w.hint
     elif w.conflict:

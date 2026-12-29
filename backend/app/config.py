@@ -7,14 +7,17 @@ from dotenv import load_dotenv
 from .credentials import local_key
 
 ROOT = Path(__file__).resolve().parents[2]
-load_dotenv(ROOT / ".env")
+COURSE = os.getenv("QA_PROFILE") == "course"
+load_dotenv(ROOT / (".env.course" if COURSE else ".env"))
 (ROOT / "data").mkdir(exist_ok=True)
 DB_URL = os.getenv("DB_URL", "sqlite://data/qa.sqlite3")
 MODE = os.getenv("SEARCH_MODE", "local")
 TASK1_URL = os.getenv("TASK1_URL", "http://127.0.0.1:8010")
 TASK1_BASES = json.loads(os.getenv("TASK1_KB_MAP", "{}"))
-if MODE not in {"mock", "local", "http"}:
+if MODE not in {"mock", "local", "http", "course"}:
     raise RuntimeError("Invalid search mode")
+if MODE == "course" and not COURSE:
+    raise RuntimeError("Set QA_PROFILE=course before starting the backend")
 if MODE == "http":
     url = urlsplit(TASK1_URL)
     if url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password:
@@ -26,7 +29,7 @@ if EVALUATION_TOKEN and (len(EVALUATION_TOKEN) < 24 or not EVALUATION_TOKEN.isas
                          or EVALUATION_TOKEN in {os.getenv("DEEPSEEK_API_KEY")}):
     raise RuntimeError("Use a separate evaluation token of at least 24 ASCII characters")
 MAX_ROUNDS = 3
-AGENTIC = os.getenv("QA_AGENTIC", "off") == "on"
+AGENTIC = os.getenv("QA_AGENTIC", "on" if COURSE else "off") == "on"
 MAX_CALLS = 6
 
 GENERATION = os.getenv("GENERATION_MODE", "auto")
@@ -59,6 +62,7 @@ def orm_options(models):
 
 RETRIEVAL_ENGINE = os.getenv("RETRIEVAL_ENGINE", "baseline")
 VECTOR_STORE = os.getenv("VECTOR_STORE", "sqlite")
+EMBED_KEY = os.getenv("DASHSCOPE_API_KEY", "").strip() if COURSE else ""
 VECTOR_DSN = os.getenv("VECTOR_DSN", "")
 if RETRIEVAL_ENGINE not in {"baseline", "bge"} or VECTOR_STORE not in {"sqlite", "pgvector"}:
     raise RuntimeError("Invalid retrieval configuration")

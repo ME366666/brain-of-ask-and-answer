@@ -9,7 +9,9 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from starlette.concurrency import run_in_threadpool
 from tortoise.exceptions import IntegrityError
 
-from .. import accounts
+from tortoise.transactions import in_transaction
+from .. import accounts, config
+from ..services import course
 from ..identity import security
 
 router = APIRouter(prefix="/api/auth", tags=["账号"])
@@ -44,8 +46,10 @@ class Token(BaseModel):
 async def register(body: Credentials) -> Profile:
     digest = await run_in_threadpool(hasher.hash, body.password.get_secret_value())
     try:
-        user = await accounts.Account.create(id=uuid.uuid4().hex, username=body.username.casefold(),
-                                             password_hash=digest)
+        async with in_transaction():
+            name = body.username.casefold()
+            uid = await course.register(name, digest) if config.COURSE else uuid.uuid4().hex
+            user = await accounts.Account.create(id=uid, username=name, password_hash=digest)
     except IntegrityError:
         raise HTTPException(409, "用户名已存在") from None
     return Profile.model_validate(user, from_attributes=True)
