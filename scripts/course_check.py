@@ -16,17 +16,27 @@ async def check():
         refs = {(c["id"], c["kb_id"], c["document_id"]): c["content"] for c in rows}
         pg = await asyncpg.connect(env["VECTOR_DSN"])
         try:
+            table = "knowledge_chunk_vector"
+            if env.get("COURSE_DEMO_VECTORS") == "1":
+                table = "demo_chunk_vector"
             hits = await pg.fetch("SELECT chunk_id,kb_id,document_id,content,vector_dims(embedding) AS dims "
-                                  "FROM knowledge_chunk_vector")
+                                  f"FROM {table}")
             if not rows or not hits or any(h["dims"] != 1024 for h in hits):
                 raise ValueError("Missing chunks or wrong embedding dimension")
+            if table == "demo_chunk_vector":
+                print(f"离线演示向量 {len(hits)} 条，独立检查百炼向量。")
+                hits = list(hits) + await pg.fetch(
+                    "SELECT chunk_id,kb_id,document_id,content,vector_dims(embedding) AS dims "
+                    "FROM knowledge_chunk_vector")
             for h in hits:
                 key = h["chunk_id"], h["kb_id"], h["document_id"]
-                if refs.get(key) != h["content"]:
+                if h["dims"] != 1024 or refs.get(key) != h["content"]:
                     raise ValueError(f"Chunk mismatch: {key}")
-            count = await pg.fetchval("SELECT count(*) FROM (SELECT id FROM knowledge_chunk_vector "
-                                     "ORDER BY embedding <=> (SELECT embedding FROM knowledge_chunk_vector "
+            count = await pg.fetchval(f"SELECT count(*) FROM (SELECT chunk_id FROM {table} "
+                                     f"ORDER BY embedding <=> (SELECT embedding FROM {table} "
                                      "LIMIT 1) LIMIT 5) AS nearest")
+            if count != min(5, len(hits)):
+                raise ValueError("Vector search check failed")
             print(f"MySQL chunks={len(rows)}, PG vectors={len(hits)}, dimensions=1024, top5={count}")
         finally:
             await pg.close()
