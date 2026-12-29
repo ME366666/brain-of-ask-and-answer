@@ -110,7 +110,8 @@ async def retrieve(w):
     w.batches = {}
     rows = None
     # Avoid a second full course database read for ordinary semantic searches.
-    course_table = config.MODE == "course" and any(
+    course_local = config.MODE == "course" and not config.course_hub_id(actor.tenant_id, req["kb_id"])
+    course_table = course_local and any(
         tables.CODE.search(w.tasks[i]) or re.search("灯|闪|亮|灭|常绿|常红", w.tasks[i])
         for i in w.pending
     )
@@ -290,6 +291,6 @@ async def execute(initial, record):
     result = Result(**ids, status=w.status, answer=w.answer, citations=w.evidence,
                     rounds=w.rounds, trace=[s.node for s in steps], agent=report)
     if record is not None:
-        record.finish(result, {"used": w.budget.used if w.online else len(w.draft),
+        record.finish(result, {**initial, "used": w.budget.used if w.online else len(w.draft),
                                "failure": w.failure}, report.elapsed_ms)
     yield "result", result

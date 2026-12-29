@@ -38,7 +38,7 @@ async def load_session(actor: Identity, sid: str):
         raise HTTPException(404, "会话不存在或已无权限")
     return session
 
-async def recent_context(sid: str) -> str:
+async def recent_context(sid: str, hub_base: str | None = None) -> str:
     """中断记录保留在时间线，但不占用四轮追问窗口。"""
     recent = []
     query = Turn.filter(session_id=sid)
@@ -48,7 +48,8 @@ async def recent_context(sid: str) -> str:
             status = turn.result["status"]
             if status == "interrupted":
                 continue
-            if status != "answered":
+            # Do not forward a previous library's questions after a mapping change.
+            if status != "answered" or turn.result.get("_hub_base") != hub_base:
                 return history_context(recent)
             recent.append(turn)
             if len(recent) == 4:
@@ -71,15 +72,21 @@ async def prepare(actor: Identity, ask: Ask):
                                            owner=actor.user_id, kb_id=ask.kb_id, title=ask.question[:40])
             if config.COURSE:
                 await course.new_session(session)
-    previous = await recent_context(session.id)
+    previous = await recent_context(session.id, config.course_hub_id(actor.tenant_id, session.kb_id))
     return dict(managed_corpus=True, actor=actor, session_id=session.id, kb_id=session.kb_id,
                 request_id=uuid.uuid4().hex, question=ask.question, previous=previous,
                 rounds=0, used=0, reason="")
 
 async def save(question: str, result: Result, summary: Trace):
+    saved = result.model_dump()
+    if config.COURSE and result.citations:
+        first = result.citations[0]
+        hub_base = config.course_hub_id(first.tenant_id, first.kb_id)
+        if hub_base:
+            saved["_hub_base"] = hub_base
     async with in_transaction():
         turn = await Turn.create(session_id=result.session_id, request_id=result.request_id,
-                                 question=question, result=result.model_dump())
+                                 question=question, result=saved)
         await RunLog.create(turn=turn, summary=summary.model_dump())
         if config.COURSE:
             await course.record(question, turn.result, summary.latency_ms)

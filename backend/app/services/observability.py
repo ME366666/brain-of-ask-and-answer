@@ -37,10 +37,13 @@ class Run:
 
     def finish(self, result: Result, state: QAState, latency_ms: int):
         online = config.GENERATION != "extract"
+        search = config.MODE
+        if config.course_hub_id(state["actor"].tenant_id, state["kb_id"]):
+            search = "http"
         self.summary = Trace(
             request_id=result.request_id, trace=result.trace, retries=max(0, result.rounds - 1),
             status=result.status, cause=state.get("failure") or result.status,
-            latency_ms=latency_ms, search=config.MODE, generation=config.GENERATION,
+            latency_ms=latency_ms, search=search, generation=config.GENERATION,
             model=config.MODEL if online else None, token_usage=state["used"] if online else None,
             extract_chars=None if online else state["used"])
 

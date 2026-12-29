@@ -71,6 +71,7 @@ async def messages(sid: str, page: int = Query(1, ge=1), size: int = Query(50, g
         "question", "result")
     hidden = await library.removed(actor.tenant_id, session.kb_id)
     for row in rows:
+        row["result"].pop("_hub_base", None)
         row["result"] = library.redacted(row["result"], hidden)
     visible = {row["result"]["request_id"]: row for row in rows
                if row["result"]["status"] == "answered"}
@@ -91,7 +92,10 @@ async def citation(request_id: str, index: int, actor: Identity = Depends(curren
     source = turn.result["citations"][index-1]
     if source["doc_id"] in await library.removed(actor.tenant_id, source["kb_id"]):
         raise HTTPException(404, "引用资料已移除")
-    if config.MODE == "http":
+    hub_base = turn.result.get("_hub_base")
+    if hub_base and hub_base != config.course_hub_id(actor.tenant_id, source["kb_id"]):
+        raise HTTPException(409, "知识中枢映射已变化，无法核对原始引用")
+    if config.MODE == "http" or hub_base:
         try:
             return await knowledge_hub.source_detail(source)
         except (httpx.TimeoutException, TimeoutError):

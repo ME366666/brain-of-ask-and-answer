@@ -7,7 +7,9 @@ from .members import manager
 router = APIRouter(prefix="/api/knowledge-bases/{kb_id}/documents", tags=["文档管理"])
 
 
-async def local_manager(actor=Depends(manager)):
+async def local_manager(kb_id: str, actor=Depends(manager)):
+    if config.course_hub_id(actor.tenant, kb_id):
+        raise HTTPException(409, "此库由知识中枢提供检索，请在第一组平台管理文档")
     if config.MODE not in ("local", "course"):
         raise HTTPException(409, "请在 local 检索模式管理本地文档")
     return actor

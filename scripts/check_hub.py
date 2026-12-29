@@ -45,7 +45,7 @@ async def check(kb=None, question=None, top_k=5):
 def offline():
     # Configure before importing the application. No production DB or provider.
     token = secrets.token_hex(32)
-    os.environ.update(SEARCH_MODE="http", TASK1_URL="http://hub.test",
+    os.environ.update(QA_PROFILE="offline", SEARCH_MODE="http", TASK1_URL="http://hub.test",
                       TASK1_KB_MAP='{"demo":{"hr":"00000000-0000-4000-8000-000000000001"}}',
                       DB_URL="sqlite://:memory:", GENERATION_MODE="extract", EVALUATION_TOKEN=token,
                       EVALUATION_KBS="hr", RETRIEVAL_ENGINE="baseline", QA_ALLOW_DEMO="1",
@@ -91,11 +91,15 @@ def offline():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--offline", action="store_true")
+    profile = parser.add_mutually_exclusive_group()
+    profile.add_argument("--offline", action="store_true")
+    profile.add_argument("--course", action="store_true", help="Read the course profile (.env.course)")
     parser.add_argument("--kb", help="Local demo tenant library alias")
     parser.add_argument("--question", help="Approved test question sent to Knowledge Hub")
     parser.add_argument("--top-k", type=int, choices=range(1, 21), default=5)
     args = parser.parse_args()
+    if args.course:
+        os.environ["QA_PROFILE"] = "course"
     if bool(args.kb) != bool(args.question) or (args.offline and args.kb):
         parser.error("Use --offline alone or supply both --kb and --question")
     try:

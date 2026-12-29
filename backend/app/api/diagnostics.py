@@ -25,7 +25,11 @@ async def query(body: EvaluationIn, response: Response, actor: Identity = Depend
     authorize(actor, body.kb_id)
     response.headers["Cache-Control"] = "no-store"
     from ..models.knowledge_base import KnowledgeBase
-    if await KnowledgeBase.filter(id=body.kb_id, tenant=actor.tenant_id, retired_at__isnull=False).exists():
+    if config.COURSE:
+        from ..services.course import catalog
+        if body.kb_id not in {str(k["id"]) for k in await catalog()}:
+            raise HTTPException(403, "课程知识库不存在或已停用")
+    elif await KnowledgeBase.filter(id=body.kb_id, tenant=actor.tenant_id, retired_at__isnull=False).exists():
         raise HTTPException(403, "知识库已停用")
     return await evaluate(actor, body, managed=True)
 

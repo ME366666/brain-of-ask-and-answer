@@ -1,12 +1,15 @@
 """Bridge teacher-owned tables and the app's revocation, ACL and replay records.
 
-All writes use the current Tortoise transaction. Numeric source IDs remain
-strings on the HTTP boundary. Never turn an external UUID into a numeric ID.
+All writes use the current Tortoise transaction. The HTTP boundary retains
+source IDs as strings. External UUIDs are mapped, never cast to integers.
 """
+import json
 from datetime import timedelta
+from uuid import UUID
 from fastapi import HTTPException
 from tortoise import connections
 
+from .. import config
 from ..common.times import now
 
 
@@ -86,6 +89,69 @@ async def new_session(session):
                  session.id, apps[0]["id"], session.owner, session.title)
 
 
+async def hub_reference(source, hub_kb):
+    """Resolve one cited UUID pair to real course PKs under the caller's KB lock.
+
+    External snapshots are never eligible for local retrieval or embedding.
+    The message keeps its original text even if the upstream edits a chunk.
+    """
+    kb = source["kb_id"]
+    if config.course_hub_id(source["tenant_id"], kb) != hub_kb:
+        raise ValueError("Knowledge Hub scope changed")
+    document = str(UUID(source["doc_id"]))
+    chunk = str(UUID(source["chunk_id"]))
+    uri = f"hub://{hub_kb}/documents/{document}"
+    docs = await rows("SELECT id FROM knowledge_document WHERE kb_id=%s "
+                      "AND parse_status='外部引用' AND file_url=%s FOR UPDATE", kb, uri)
+    if docs:
+        doc_id = docs[0]["id"]
+    else:
+        doc_id = await insert(
+            "INSERT INTO knowledge_document (kb_id,name,file_url,parse_status,vector_status) "
+            "VALUES (%s,%s,%s,'外部引用','外部索引')", kb, source["title"][:255], uri)
+
+    meta = json.dumps({"knowledge_base_id": hub_kb, "document_id": document, "chunk_id": chunk})
+    matches = await rows("SELECT id,content,title_path FROM knowledge_chunk WHERE document_id=%s "
+                         "AND kb_id=%s AND JSON_CONTAINS(IF(JSON_VALID(extra_meta),extra_meta,NULL),%s) "
+                         "FOR UPDATE", doc_id, kb, meta)
+    text, location = source["text"], source["location"]
+    if matches:
+        row = matches[0]
+        if row["content"] != text or row["title_path"] != location:
+            await write("UPDATE knowledge_chunk SET content=%s,char_count=%s,title_path=%s WHERE id=%s",
+                        text, len(text), location, row["id"])
+        return doc_id, row["id"]
+    chunk_id = await insert(
+        "INSERT INTO knowledge_chunk (kb_id,document_id,chunk_type,content,char_count,title_path,"
+        "extra_meta,vector_status) VALUES (%s,%s,'子块',%s,%s,%s,%s,'外部索引')",
+        kb, doc_id, text, len(text), location, meta)
+    await write("UPDATE knowledge_document SET chunk_count=chunk_count+1 WHERE id=%s", doc_id)
+    return doc_id, chunk_id
+
+
+async def save_references(mid, result):
+    citations = result["citations"]
+    if not citations:
+        return
+    kb = citations[0]["kb_id"]
+    hub_kb = result.get("_hub_base")
+    if hub_kb:
+        # Serialize creation for this library only, including concurrent first citations.
+        if not await rows("SELECT id FROM knowledge_base WHERE id=%s AND status='正常' FOR UPDATE", kb):
+            raise ValueError("Inactive course library")
+    for rank, c in enumerate(citations, 1):
+        if hub_kb:
+            if c["kb_id"] != kb:
+                raise ValueError("Mixed citation libraries")
+            doc_id, chunk_id = await hub_reference(c, hub_kb)
+        else:
+            doc_id, chunk_id = int(c["doc_id"]), int(c["chunk_id"])
+        await insert("INSERT INTO message_reference "
+                     "(message_id,chunk_id,document_id,chunk_content,rank_no,retrieval_source) "
+                     "VALUES (%s,%s,%s,%s,%s,%s)", mid, chunk_id, doc_id, c["text"], rank,
+                     "knowledge_hub" if hub_kb else "course")
+
+
 async def record(question, result, latency=None):
     sessions = await rows("SELECT id,user_id,app_id FROM chat_session WHERE session_no=%s FOR UPDATE",
                           result["session_id"])
@@ -111,9 +177,7 @@ async def record(question, result, latency=None):
         await insert("INSERT INTO agent_step (run_id,step_index,step_name,node_name,step_status,cost_millis) "
                      "VALUES (%s,%s,%s,%s,%s,%s)", run, i, step["node"], step["node"],
                      status if i == count else "已完成", step.get("ms"))
-    for rank, c in enumerate(result["citations"], 1):
-        await insert("INSERT INTO message_reference (message_id,chunk_id,document_id,chunk_content,rank_no) "
-                     "VALUES (%s,%s,%s,%s,%s)", mid, int(c["chunk_id"]), int(c["doc_id"]), c["text"], rank)
+    await save_references(mid, result)
 
 
 async def feedback(rid, uid, body):

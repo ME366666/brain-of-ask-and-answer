@@ -44,11 +44,12 @@ def validate_hits(req: SearchIn, data: SearchOut) -> SearchOut:
 
 
 async def retrieve(req: SearchIn) -> SearchOut:
-    if config.COURSE:
+    if config.MODE == "http" or config.course_hub_id(req.tenant_id, req.kb_id):
+        # Never substitute a local corpus when the selected upstream is down.
+        data = await remote_search(req)
+    elif config.COURSE:
         from .services.course_search import search
         data = await search(req)
-    elif config.MODE == "http":
-        data = await remote_search(req)
     else:
         if req.query == "模拟超时":
             raise httpx.ReadTimeout("demo")
