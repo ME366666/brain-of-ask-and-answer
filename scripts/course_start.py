@@ -86,8 +86,14 @@ def main():
     if "--check" in sys.argv:
         return
     run(PYTHON, "-m", "scripts.course_admin", "--if-missing")
+    serve(open_browser="--no-browser" not in sys.argv)
+
+
+def serve(*, open_browser):
     port = str(int(os.getenv("COURSE_APP_PORT", "8000")))
     print(f"打开 http://127.0.0.1:{port}/ ，按 Ctrl+C 停止问答服务。", flush=True)
+    if open_browser:
+        return run(PYTHON, "-m", "scripts.course_server", port)
     run(PYTHON, "-m", "uvicorn", "backend.app.main:app", "--host", "127.0.0.1", "--port", port)
 
 
