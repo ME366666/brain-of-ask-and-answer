@@ -100,7 +100,7 @@ def related(question, previous):
     q = normalize(question)
     if not previous:
         return question
-    if re.search(r"请假|请.{1,6}天假", previous) and re.search("谁|审批|批准", previous):
+    if re.search(r"请假|假条|请.{1,6}天假", previous) and re.search("谁|审批|批准|签字", previous):
         duration = re.fullmatch(r"(?:那|如果|改成|换成|那如果|那换成|那改成)?(?:请)?(\d+(?:\.\d+)?)天假?(?:的话)?[呢吗?。]*", q)
         if duration and not re.search("产假|工伤|病假|年假|婚假", previous):
             return f"请{duration[1]}天假谁审批？"
