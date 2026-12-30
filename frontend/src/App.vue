@@ -9,8 +9,6 @@ import ChatView from './views/ChatView.vue'
 
 const hash = () => location.hash.replace(/^#\/?/, '')
 const route = ref(hash())
-const adminKb = ref('')
-function admin(kb) { adminKb.value = kb; go('admin') }
 window.addEventListener('hashchange', () => { route.value = hash() })
 
 function go(name = '') { location.hash = '#/' + name }
@@ -33,8 +31,8 @@ async function logout() {
 <template>
   <!-- 会话随身份销毁。退出和 401 都会卸载完整问答状态，包括未发送的输入。 -->
   <template v-if="token">
-    <ChatView :key="token" :active="route !== 'admin'" @admin="admin" @logout="logout" />
-    <AdminView :initial-kb="adminKb" v-if="route === 'admin'" />
+    <ChatView :key="token" :active="route !== 'admin'" @admin="go('admin')" @logout="logout" />
+    <AdminView :key="token" v-if="route === 'admin'" />
   </template>
   <RegisterView v-else-if="route === 'register'" @done="go()" @login="go('login')" />
   <LoginView v-else @done="go()" @register="go('register')" />

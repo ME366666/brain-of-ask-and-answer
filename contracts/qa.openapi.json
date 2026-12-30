@@ -138,6 +138,33 @@
         ]
       }
     },
+    "/api/chat/access": {
+      "get": {
+        "summary": "Chat Access",
+        "description": "The chat screen does not need a catalog of individual libraries.",
+        "operationId": "chat_access_api_chat_access_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatAccess"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/requests/{request_id}/feedback": {
       "put": {
         "summary": "Feedback",
@@ -1628,6 +1655,33 @@
           "vector_rank"
         ],
         "title": "Candidate"
+      },
+      "ChatAccess": {
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "local_only": {
+            "type": "boolean",
+            "title": "Local Only"
+          },
+          "examples": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Examples"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ready",
+          "local_only",
+          "examples"
+        ],
+        "title": "ChatAccess"
       },
       "Chunk": {
         "properties": {

@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { Check, ChevronDown, ChevronRight, Copy, FileText, MessageSquarePlus, ThumbsDown, ThumbsUp } from 'lucide-vue-next'
 import PixelBot from './PixelBot.vue'
 
-defineProps(['bases', 'turn', 'steps', 'labels', 'busy', 'currentMode'])
+defineProps(['turn', 'steps', 'labels', 'busy', 'currentMode'])
 const emit = defineEmits(['source','rate','offline'])
 const copyNotice = ref('')
 async function copy(text) {
@@ -48,7 +48,7 @@ function parts(result) {
     <button v-if="turn.result.agent?.mode==='deepseek' && ['unavailable','timeout','budget'].includes(turn.result.status) && currentMode==='deepseek'"
       class="link mode-fallback" :disabled="busy" @click="emit('offline')">切换到离线模式</button>
     <button class="cite" v-for="(c,j) in turn.result.citations" :key="j" @click="emit('source',turn,j)" :aria-expanded="turn.show===j">
-      <FileText :size="16" /><span>[{{ j+1 }}] {{ bases.find(b=>b.id===c.kb_id)?.name || c.kb_id }} · {{ c.title }} · {{ c.location || '无法定位' }}</span>
+      <FileText :size="16" /><span>[{{ j+1 }}] {{ c.title }} · {{ c.location || '无法定位' }}</span>
       <small>{{ turn.show===j?'收起':'查看原文' }}</small><ChevronDown :size="14"/>
     </button>
     <blockquote v-if="turn.show!=null" :id="'cite-'+turn.result.request_id">

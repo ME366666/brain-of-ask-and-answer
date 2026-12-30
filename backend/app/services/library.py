@@ -10,7 +10,7 @@ from tortoise.transactions import in_transaction
 from .. import config
 from . import course, course_search
 from ..ai import local
-from ..accounts import Account, Membership
+from ..accounts import Account
 from ..models.document import Document, DocumentJob
 from ..schemas import Chunk, SearchIn
 from .documents import DocumentError, FORMATS, clean, MAX_BYTES, parse_document
@@ -101,8 +101,7 @@ async def process(job, data, actor_id, synchronous=False):
         async with in_transaction():
             await ensure_grantable(tenant, kb)
             actor = await Account.filter(id=actor_id, tenant=tenant, active=True).first()
-            if not actor or (actor.role != "admin" and not await Membership.filter(
-                    account_id=actor_id, tenant=tenant, kb_id=kb, permission="manage").exists()):
+            if not actor or actor.role != "admin":
                 raise DocumentError("access_revoked")
             if not await lookup.filter(status="indexing").delete():
                 raise DocumentError("interrupted")

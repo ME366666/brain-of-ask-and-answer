@@ -1,4 +1,5 @@
 """A 维护图和路由。节点仅返回更新部分，禁止向客户端转发原始 state。"""
+import asyncio
 import logging
 from time import perf_counter
 import httpx
@@ -29,15 +30,27 @@ def rewrite(state: QAState):
             "reason": "", "failure": "", "claims": [], "draft": "", "evidence": []}
 
 async def search(state: QAState):
-    req = SearchIn(request_id=state["request_id"], user_id=state["actor"].user_id,
-                   tenant_id=state["actor"].tenant_id, kb_id=state["kb_id"],
-                   query=state["query"], top_k=state.get("top_k", 5))
-    try:
+    async def lookup(kb):
+        req = SearchIn(request_id=state["request_id"], user_id=state["actor"].user_id,
+                       tenant_id=state["actor"].tenant_id, kb_id=kb,
+                       query=state["query"], top_k=state.get("top_k", 5))
         if state.get("managed_corpus") and config.MODE == "local":
             from .services import library
             if await library.scope(req.tenant_id, req.kb_id).exists():
-                return {"hits": await library.search(req)}
-        return {"hits": await retrieval.retrieve(req)}
+                return await library.search(req)
+        return await retrieval.retrieve(req)
+
+    try:
+        if state.get("scopes"):
+            # Keep the non-agent workflow available for offline installations.
+            limit = asyncio.Semaphore(4)
+
+            async def bounded(kb):
+                async with limit:
+                    return await lookup(kb)
+
+            return {"batches": await asyncio.gather(*(bounded(kb) for kb in state["scopes"]))}
+        return {"hits": await lookup(state["kb_id"])}
     except (httpx.TimeoutException, TimeoutError):
         return {"reason": "timeout"}
     except (ValueError, OSError, httpx.HTTPError):
@@ -45,6 +58,16 @@ async def search(state: QAState):
 
 async def rank(state: QAState):
     try:
+        if state.get("scopes"):
+            batches = state["batches"]
+            if config.MODE == "mock":
+                return {"evidence": [c for hits in batches for c in retrieval.rerank(state["resolved"], hits)][:2]}
+            candidates = retrieval.fused(batches)
+            if config.DASH_ON:
+                from .ai.course_models import rerank
+                return {"evidence": await rerank(state["resolved"], candidates)}
+            return {"evidence": await asyncio.to_thread(retrieval.local.rerank, state["resolved"], candidates,
+                                                       online=config.request_online(state))}
         if not state.get("rerank_enabled", True):
             from .ai import local
             hits = state["hits"]

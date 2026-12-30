@@ -4,7 +4,7 @@ import { Folder, Pencil, Plus, Upload, Users } from 'lucide-vue-next'
 import { patch, post, remove } from '../api.js'
 import AdminDialog from './AdminDialog.vue'
 
-defineProps({ libraries: Array, admin: Boolean, initialKb: String })
+defineProps({ libraries: Array })
 const emit = defineEmits(['changed', 'documents', 'access'])
 const draft = ref(null), busy = ref(false), error = ref(''), notice = ref('')
 
@@ -43,17 +43,16 @@ async function submit(retire = false) {
   <section class="panel kb-library">
     <div class="kb-heading">
       <h2>知识库管理</h2>
-      <button v-if="admin" class="primary new-library" @click="edit()"><Plus :size="16" />新建知识库</button>
+      <button class="primary new-library" @click="edit()"><Plus :size="16" />新建知识库</button>
     </div>
-    <p class="tip" v-if="admin">上传文档来补充知识。需要让其他人使用时，再设置成员权限。</p>
-    <p class="tip" v-else>有管理权限的成员可以上传文档、设置成员权限。</p>
+    <p class="tip">上传文档来补充知识。需要让其他人使用时，再设置成员权限。</p>
     <p v-if="notice" class="ok" role="status">{{ notice }}</p>
-    <p v-if="!libraries.length" class="hint">{{ admin ? '还没有知识库，点击「新建知识库」开始。' : '暂无可用知识库，请联系管理员。' }}</p>
+    <p v-if="!libraries.length" class="hint">还没有知识库，点击「新建知识库」开始。</p>
     <article v-for="item in libraries" :key="item.id" class="kb-row">
       <div class="kb-summary">
         <span class="folder-tile"><Folder :size="18" /></span>
         <div>
-          <h3>{{ item.name }} <small v-if="item.id === initialKb">当前使用</small></h3>
+          <h3>{{ item.name }}</h3>
           <p v-if="item.description" :title="item.description">{{ item.description }}</p>
           <span class="kb-id" :title="item.id">编号 {{ item.id }}</span>
         </div>

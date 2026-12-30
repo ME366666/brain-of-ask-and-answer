@@ -143,7 +143,7 @@ async def across_libraries(w):
         # Local scores are normalized per library. Avoid boosting the first library.
         w.batches[i] = hits, docs
     count = sum(len(docs) for _, docs in w.batches.values())
-    w.move("rerank", f"跨库检索 · {len(corpora)} 个授权库 · {len(w.batches)} 项 · {count} 个候选片段")
+    w.move("rerank", f"检索授权资料 · {len(w.batches)} 项 · {count} 个候选片段")
 
 
 async def retrieve(w):
@@ -223,8 +223,7 @@ async def rerank(w):
             if unique.setdefault(key, c) != c:
                 w.conflict = True
     w.evidence = list(unique.values())
-    sources = f"来自 {len({c.kb_id for c in w.evidence})} 个库 · " if w.request.get("scopes") else ""
-    w.move("assess", sources + f"累计保留 {len(w.evidence)} 个片段 · 覆盖 {len(w.found)}/{len(w.tasks)} 项")
+    w.move("assess", f"累计保留 {len(w.evidence)} 个片段 · 覆盖 {len(w.found)}/{len(w.tasks)} 项")
 
 
 async def assess(w):
