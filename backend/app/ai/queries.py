@@ -1,5 +1,6 @@
 """B 负责的检索表达。扩展文本仅用于召回，不进入回答和引用。"""
 import re
+from . import leave, tables
 
 
 def scenario(question: str) -> str:
@@ -47,6 +48,12 @@ def applicant(previous: str):
 
 def resolve(question: str, previous: str) -> str:
     """明确替换人群时沿用原问。其他追问仅补足可确定的话题和人群。"""
+    if previous:
+        follow = leave.context(question, previous)
+        if follow == question:
+            follow = tables.context(question, previous)
+        if follow != question:
+            return follow
     if not previous or TOPICS.search(question):
         return question
     person = applicant(previous)
@@ -77,5 +84,8 @@ def history_context(turns):
     for turn in reversed(turns):
         if turn.result["status"] == "interrupted":
             continue
-        previous = resolve(turn.question, previous) if turn.result["status"] == "answered" else ""
+        report = turn.result.get("agent") or {}
+        if report.get("outcome") == "guide":
+            continue
+        previous = (report.get("conditions") or resolve(turn.question, previous)) if turn.result["status"] == "answered" else ""
     return previous

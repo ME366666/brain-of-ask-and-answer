@@ -9,7 +9,7 @@ from langgraph.graph import END, START, StateGraph
 
 from . import config, deepseek, generation, planning, retrieval, validation
 from .ai.queries import variants
-from .ai import tables
+from .ai import tables, leave, travel
 from .graph import REASONS
 from .schemas import AgentReport, Result, SearchIn, Step
 
@@ -38,6 +38,9 @@ class Work:
     failure: str = ""
     corrected: bool = False
     conflict: bool = False
+    stay: travel.Stay | None = None
+    stay_answer: str = ""
+    annual: leave.Request | None = None
     exact: set = field(default_factory=set)
 
     def move(self, target, detail):
@@ -58,11 +61,35 @@ class Work:
 
 async def plan(w):
     q = w.request
-    question = tables.context(q["question"], q["previous"])
-    w.text, ambiguous = planning.understand(question, q["previous"])
+    smalltalk = {
+        "你好":"你好！想查哪项制度或资料？",
+        "您好":"您好！请告诉我想查询的内容。",
+        "谢谢":"不客气。需要核对细节时，可以点开回答下方的原文。",
+        "你是谁":"我是问答大脑，可以帮你在已授权的知识库中查找资料、核对条款。",
+        "你能做什么":"我可以查制度、定位故障、核算年假和差旅住宿费用。请先选择包含相应资料的知识库。"
+    }
+    greeting = smalltalk.get(q["question"].strip(" ！!？?。"))
+    if greeting:
+        return w.finish("answered", greeting, "guide")
+    w.text, ambiguous = planning.understand(q["question"], q["previous"])
+    # Keep remote libraries on their own retrieval path. Never read local
+    # documents as a fallback for a mapped knowledge base.
+    if config.MODE == "local" or (config.MODE == "course" and not
+            config.course_hub_id(q["actor"].tenant_id, q["kb_id"])):
+        if q["kb_id"] == config.ENTERPRISE_ID:
+            w.stay = travel.parse(q["question"], q["previous"])
+            if w.stay:
+                w.text = w.stay.prompt()
+                w.tasks = [w.text]
+                w.pending = [0]
+                return w.move("retrieve", "核对住宿标准 · " + w.text)
+        w.annual = leave.parse(w.text, q["question"])
     if ambiguous:
         return w.clarify()
-    w.tasks = await planning.planner.ainvoke((w.text, w.online, w.budget))
+    if w.annual:
+        w.tasks = list(leave.TASKS[:1] if w.annual.statutory_only else leave.TASKS)
+    else:
+        w.tasks = await planning.planner.ainvoke((w.text, w.online, w.budget))
     if not w.tasks:
         return w.clarify()
     w.pending = list(range(len(w.tasks)))
@@ -92,65 +119,9 @@ def queries(w, i):
     return [rewritten[:2000]]
 
 
-async def across_libraries(w):
-    """Search each authorized corpus separately, then rank once per subquestion."""
-    from .services import library
-    req = w.request
-    actor = req["actor"]
-    tenant = actor.tenant_id
-    corpora = {}
-    for kb in req["scopes"]:
-        local = config.MODE == "local" or (config.BGE_COURSE and not config.course_hub_id(tenant, kb))
-        corpora[kb] = await library.rows(tenant, kb) if local else None
-
-    limit = asyncio.Semaphore(4)
-
-    async def search(kb, query, hypothesis):
-        request = SearchIn(request_id=req["request_id"], user_id=actor.user_id, tenant_id=tenant,
-                           kb_id=kb, query=query, top_k=req.get("top_k", 5))
-        async with limit:
-            if corpora[kb] is None:
-                return await retrieval.retrieve(request)
-            hits = await asyncio.to_thread(retrieval.local.search, request, corpora[kb], hypothesis=hypothesis)
-            return retrieval.validate_hits(request, hits)
-
-    w.batches = {}
-    for i in w.pending:
-        task = w.tasks[i]
-        exact, targets = [], []
-        for kb, rows in corpora.items():
-            selected = tables.lookup(task, rows, kb == config.ENTERPRISE_ID) if rows is not None else None
-            if selected is None:
-                targets.append(kb)
-            else:
-                exact.extend(tables.eligible(task, selected) if kb == config.ENTERPRISE_ID else selected)
-        if exact:
-            w.exact.add(i)
-            w.batches[i] = None, exact
-            continue
-        group = [q for q in queries(w, i) if (i, q) not in w.seen]
-        if not group or not targets:
-            continue
-        w.seen.update((i, q) for q in group)
-        hypothesis = ""
-        if config.RETRIEVAL_ENGINE == "bge" and config.HYDE_MODE == "qwen" and task in group and any(corpora[k] for k in targets):
-            from .ai import hyde
-            hypothesis = await asyncio.to_thread(hyde.hypothesis, task)
-        hits = await asyncio.gather(*(search(k, q, hypothesis if q == task else "")
-                                      for q in group for k in targets))
-        docs = retrieval.fused(hits)
-        docs = [c for c in docs if c.kb_id != config.ENTERPRISE_ID or tables.eligible(task, [c])]
-        # Local scores are normalized per library. Avoid boosting the first library.
-        w.batches[i] = hits, docs
-    count = sum(len(docs) for _, docs in w.batches.values())
-    w.move("rerank", f"检索授权资料 · {len(w.batches)} 项 · {count} 个候选片段")
-
-
 async def retrieve(w):
     w.rounds += 1
     req = w.request
-    if req.get("scopes"):
-        return await across_libraries(w)
     actor = req["actor"]
     from .services import library
     lookup = retrieval.retrieve
@@ -176,11 +147,24 @@ async def retrieve(w):
         tables.CODE.search(w.tasks[i]) or re.search("灯|闪|亮|灭|常绿|常红", w.tasks[i])
         for i in w.pending
     )
-    if (course_local and req["kb_id"] == config.ENTERPRISE_ID) or course_table or (config.MODE == "local" and (req["kb_id"] == config.ENTERPRISE_ID or lookup == library.search)):
+    enterprise = req["kb_id"] == config.ENTERPRISE_ID
+    if (w.annual or course_table or (course_local and enterprise)
+            or (config.MODE == "local" and (enterprise or lookup == library.search))):
         rows = await library.rows(actor.tenant_id, req["kb_id"])
+    if w.stay:
+        calculated = w.stay.calculate(rows)
+        if not calculated:
+            return w.finish("refused", REASONS["refused"])
+        w.stay_answer, evidence = calculated
+        w.batches[0] = (None, evidence)
+        w.exact.add(0)
+        return w.move("rerank", "已按城市类别、职级匹配住宿标准")
     for i in w.pending:
         if rows is not None:
-            selected = tables.lookup(w.tasks[i], rows, req["kb_id"] == config.ENTERPRISE_ID)
+            if w.annual:
+                selected = leave.select(rows, i)
+            else:
+                selected = tables.lookup(w.tasks[i], rows, enterprise)
             if selected is not None:
                 w.exact.add(i)
                 w.batches[i] = (None, selected)
@@ -206,20 +190,19 @@ async def rerank(w):
             from .ai.course_models import rerank as remote_rerank
             chosen = await remote_rerank(w.tasks[i], docs)
         elif config.MODE == "mock":
-            chosen = [c for batch in (hits if isinstance(hits, list) else [hits])
-                      for c in retrieval.rerank(w.tasks[i], batch)][:2]
+            chosen = retrieval.rerank(w.tasks[i], hits)
         else:
-            chosen = await asyncio.to_thread(retrieval.local.rerank, w.tasks[i], docs, hits=None if isinstance(hits, list) else hits, online=w.online)
+            chosen = await asyncio.to_thread(retrieval.local.rerank, w.tasks[i], docs, hits=hits, online=w.online)
         if chosen:
             w.found[i] = chosen
             # Check for a contradictory copy even when the ranker retained only one source.
             if any(planning.conflicting([hit, c]) for hit in chosen for c in docs
-                   if (c.kb_id, c.doc_id) != (hit.kb_id, hit.doc_id)):
+                   if c.doc_id != hit.doc_id):
                 w.conflict = True
     unique = {}
     for i in range(len(w.tasks)):
         for c in w.found.get(i, []):
-            key = (c.kb_id, c.doc_id, c.chunk_id)
+            key = (c.doc_id, c.chunk_id)
             if unique.setdefault(key, c) != c:
                 w.conflict = True
     w.evidence = list(unique.values())
@@ -235,7 +218,7 @@ async def assess(w):
             w.pending = list(range(len(w.tasks)))
             return w.move("retrieve", "发现数值不一致，补查版本与适用范围")
         return w.finish("refused", "资料中的规定存在冲突，尚不能确认适用版本，请核对生效日期。", "conflict")
-    if w.online and (missing or len(w.tasks)>1 or len(w.evidence)>1) and w.budget.calls < config.MAX_CALLS-2:
+    if w.online and not w.stay and not w.annual and (missing or len(w.tasks)>1 or len(w.evidence)>1) and w.budget.calls < config.MAX_CALLS-2:
         review = await planning.decide(planning.Review, planning.REVIEW, {
             "tasks": w.tasks, "round": w.rounds,
             "evidence": {str(i+1):[c.text[:500] for c in docs] for i, docs in w.found.items()}
@@ -267,7 +250,7 @@ async def assess(w):
 
 
 async def generate(w):
-    if w.online:
+    if w.online and not w.stay and not w.annual:
         if w.budget.calls > config.MAX_CALLS-2:
             raise deepseek.ModelFailure("budget")
         prompt = w.text if not w.pending else "仅回答有证据的问题：" + "；".join(
@@ -279,11 +262,15 @@ async def generate(w):
         w.draft = await generation.chain.ainvoke(w.evidence)
         if len(w.draft) > config.TOTAL_LIMIT:
             raise deepseek.ModelFailure("budget")
+    if w.stay:
+        return w.move("verify", "已核算实际费用、标准内金额与超出部分")
+    if w.annual:
+        return w.move("verify", "已提取年假条款，将在本地核对档位和天数")
     w.move("verify", "已生成待核对答复" if not w.corrected else "已依据原文重新生成")
 
 
 async def verify(w):
-    if w.online:
+    if w.online and not w.stay and not w.annual:
         passed = generation.grounded(w.claims, w.evidence)
         if passed:
             question = "；".join(t for i,t in enumerate(w.tasks) if i not in w.pending)
@@ -297,7 +284,13 @@ async def verify(w):
     else:
         if not validation.supported(w.draft, w.evidence):
             return w.finish("refused", REASONS["refused"])
-        answer = w.draft
+        answer = w.stay_answer or w.draft
+        if w.annual and not w.pending:
+            # Only add trusted arithmetic after the exact citations have passed
+            # verification. Model output is never allowed to invent a total.
+            answer = leave.summary(w.annual, w.evidence) + "\n\n" + answer
+            if len(answer) > config.TOTAL_LIMIT:
+                raise deepseek.ModelFailure("budget")
     if w.pending:
         answer += "\n尚无充分依据的部分：" + "、".join(w.tasks[i] for i in w.pending)
     w.finish("answered", answer, "partial" if w.pending else "answered")
@@ -350,6 +343,8 @@ async def execute(initial, record):
     report = AgentReport(steps=steps, calls=w.budget.calls, tokens=w.budget.used,
                          elapsed_ms=round((perf_counter()-started)*1000),
                          mode=config.GENERATION if w.online else "extract", outcome=w.outcome)
+    if w.stay and w.status == "answered":
+        report.conditions = w.stay.prompt()
     result = Result(**ids, status=w.status, answer=w.answer, citations=w.evidence,
                     rounds=w.rounds, trace=[s.node for s in steps], agent=report)
     if record is not None:

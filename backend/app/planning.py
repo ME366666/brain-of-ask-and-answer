@@ -42,6 +42,10 @@ async def decide(schema, prompt, data, budget):
 def decompose(text):
     # Keep conditions such as “忘了打卡，还能补签吗” attached to their predicate.
     parts = re.split(r"[；;？?]\s*|(?:以及|另外|同时还想知道|并且还想了解)", text.strip("？?。 "))
+    if len(parts) == 1 and re.search(r"ERR[-_ ]?\d+", text, re.I):
+        split = re.split(r"(?:和|以及|还有|与|及|、)(?=(?:整机|设备|产品)?(?:质保|保修))", parts[0], maxsplit=1)
+        if len(split) == 2:
+            parts = [split[0], re.sub(r"(?:期限|时长)?分别(?:是什么|是多少|多久)$", "多久", split[1])]
     if len(parts)==1 and re.search("保修|质保", text) and "备机" in text:
         split_policy = re.split(r"(?:和|及|以及|、)(?=备机)",text,maxsplit=1)
         if len(split_policy)==2:
@@ -100,7 +104,7 @@ def conflicting(chunks):
             if not nums:
                 continue
             key = re.sub(pattern, "#", compact)
-            before, doc = values.setdefault(key, (nums, (chunk.kb_id, chunk.doc_id)))
-            if before != nums and doc != (chunk.kb_id, chunk.doc_id):
+            before, doc = values.setdefault(key, (nums, chunk.doc_id))
+            if before != nums and doc != chunk.doc_id:
                 return True
     return False
