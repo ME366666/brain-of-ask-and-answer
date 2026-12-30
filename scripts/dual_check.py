@@ -24,8 +24,7 @@ async def check():
                 kb = str(row["id"])
                 if config.course_hub_id("demo", kb):
                     continue
-                if kb != config.ENTERPRISE_ID:
-                    await enterprise.refresh(kb)
+                await enterprise.refresh(kb)
                 docs = await course_search.chunks("demo", kb)
                 vec = await pg.fetch("SELECT doc_id,chunk_id,snapshot,vector_dims(embedding) AS dim "
                                      "FROM qa_bge_chunks WHERE tenant_id='demo' AND kb_id=$1 AND model_version=$2",

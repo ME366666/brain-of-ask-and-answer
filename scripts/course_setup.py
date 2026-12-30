@@ -7,8 +7,14 @@ import secrets
 import os
 
 ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "infra/database"
 MYSQL = "4e47eb3ad3f9beefe704de03d449fd217b81b744fc3b72f7911fe91cac15412a"
 VECTOR = "74d32312a721654c5de9f54fda9ca623f410397639beda6696d1ee61ea7ba57a"
+
+
+def published_sql():
+    return tuple((SOURCE / engine / "01_init.sql").read_text(encoding="utf8").rstrip()
+                 for engine in ("mysql", "postgres"))
 
 
 def reviewed(path, digest):
@@ -31,7 +37,17 @@ def teacher_sql(folder):
         raise ValueError("Incomplete seed")
     mysql = "\n".join(["SET NAMES utf8mb4;", *tables, *seed])
     pg = re.sub(r"^DROP (?:TABLE|SEQUENCE) IF EXISTS public\.knowledge_chunk_vector[^\n]*;", "", pg, flags=re.M)
-    return mysql, pg
+    # Retain numeric application IDs and relations, without publishing the old sharing codes.
+    mysql, changed = re.subn(r"^(INSERT INTO `qa_app` VALUES \((\d+), '[^']+', ')[0-9a-f]{16}'",
+                             r"\1course-\2'", mysql, flags=re.M)
+    if changed != 3:
+        raise ValueError("Unexpected course sharing codes")
+
+    # Keep both copies of the text identical. Do not publish device passwords.
+    def clean(text):
+        text = re.sub(r"(默认密码\s+)[\w@.-]+", r"\1[已隐藏]", text)
+        return "\n".join(line.rstrip() for line in text.splitlines()).rstrip()
+    return clean(mysql), clean(pg)
 
 
 def prepare(folder=None, root=ROOT):
@@ -39,13 +55,14 @@ def prepare(folder=None, root=ROOT):
     env = root / ".env.course"
     files = [target / filename for filename in ("mysql.sql", "vector.sql")]
     if folder is None and env.is_file() and all(p.is_file() for p in files):
+        if "虚构演示数据" in files[0].read_text(encoding="utf8"):
+            raise SystemExit("检测到旧演示库。请按 docs/课程双库.md 切换到独立课程卷，已有数据已保留。")
         print("保留本机已有配置与初始化数据。")
         return
     if folder is None:
         if env.exists() or any(p.exists() for p in files):
             raise SystemExit("课程环境缺少部分文件，请先核对 .env.course 与 data/course，未覆盖原数据。")
-        from scripts.team_seed import render
-        mysql, pg = render()
+        mysql, pg = published_sql()
     else:
         mysql, pg = teacher_sql(folder)
     mysql_port = int(os.getenv("COURSE_MYSQL_PORT", "13306"))
@@ -71,7 +88,6 @@ VECTOR_DSN=postgresql://postgres:{pgpass}@127.0.0.1:{pg_port}/ai_rag_vector
 QA_JWT_SECRET={jwt}
 COURSE_MYSQL_PORT={mysql_port}
 COURSE_PG_PORT={pg_port}
-COURSE_DEMO_VECTORS={int(folder is None)}
 QA_ALLOW_DEMO=0
 QA_PROFILE=course
 QA_AGENTIC=on

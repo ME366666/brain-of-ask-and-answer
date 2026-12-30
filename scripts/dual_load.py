@@ -10,13 +10,13 @@ from concurrent.futures import ThreadPoolExecutor
 import httpx
 import uvicorn
 from fastapi.testclient import TestClient
-from scripts.check_dual_qa import app, config
+from scripts.check_dual_qa import app
 
 
 def main():
     clients = []
     with TestClient(app) as c:
-        kb = config.ENTERPRISE_ID
+        kb = "206"
         for i in range(20):
             creds = dict(username="load"+secrets.token_hex(6), password=secrets.token_urlsafe(20))
             assert c.post("/api/auth/register", json=creds).json()["code"] == "200"
@@ -50,11 +50,8 @@ def main():
                     def one(i):
                         q, gold = [
                             ("ERR-3011 如何处理？", "ERR-3011"),
-                            ("普通员工去北京出差住宿上限是多少？", "500 元"),
                             ("ERR-3012 的触发条件是什么？", "ERR-3012"),
-                            ("整机质保多长时间？", "24 个月"),
-                            ("二类城市出差伙食补贴是多少？", "100 元")
-                        ][i % 5]
+                        ][i % 2]
                         barrier.wait()
                         start = time.perf_counter()
                         first = done = None
