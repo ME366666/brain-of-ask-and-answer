@@ -37,6 +37,7 @@ async def feedback(request_id: str, body: Rating, actor: Identity = Depends(curr
         if library.redacted(turn.result, hidden)["status"] != "answered":
             raise HTTPException(404, "引用资料已移除")
     async with in_transaction():
+        await storage.load_session(actor, turn.session_id, lock=True)
         if config.COURSE:
             await course.feedback(request_id, actor.user_id, body)
         await Feedback.update_or_create(request_id=request_id, defaults=body.model_dump())
@@ -78,6 +79,12 @@ async def hidden_docs(actor, result, cache):
         if c["doc_id"] in cache[kb]:
             hidden.add(c["doc_id"])
     return hidden
+
+
+
+@router.delete("/api/sessions/{sid}", status_code=204)
+async def delete_session(sid: str, actor: Identity = Depends(current)):
+    await storage.delete_session(actor, sid)
 
 
 @router.get("/api/sessions/{sid}/messages")

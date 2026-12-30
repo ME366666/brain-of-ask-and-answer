@@ -117,6 +117,14 @@ def main():
         assert "event: done" in c.post("/api/chat/stream", json=ask).text
         check_hub(c, kb)
 
+        session_url = "/api/sessions/" + result["session_id"]
+        deleted = c.delete(session_url).json()
+        assert deleted["code"] == "200" and deleted["data"] is None
+        assert c.get(session_url + "/messages").json()["code"] == "404"
+        assert c.get(f"/api/citations/{rid}/1").json()["code"] == "404"
+        assert not c.portal.call(course.rows, "SELECT id FROM agent_run WHERE run_no=%s", rid)
+        assert not c.portal.call(course.rows, "SELECT id FROM chat_session WHERE session_no=%s", result["session_id"])
+
         async def promote():
             from backend.app.accounts import Account
             await course.role(uid, "admin")

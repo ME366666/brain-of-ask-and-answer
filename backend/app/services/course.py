@@ -94,6 +94,24 @@ async def new_session(session):
                  session.id, apps[0]["id"], session.owner, session.title)
 
 
+async def delete_session(session):
+    """The course tables have no cascading foreign keys. Use the caller's transaction."""
+    matches = await rows("SELECT id FROM chat_session WHERE session_no=%s AND user_id=%s FOR UPDATE",
+                         session.id, session.owner)
+    if not matches:
+        raise HTTPException(404, "会话不存在或已无权限")
+    sid = matches[0]["id"]
+    await write("DELETE FROM tool_call_log WHERE run_id IN (SELECT id FROM agent_run WHERE session_id=%s) "
+                "OR (run_id IS NULL AND step_id IN (SELECT s.id FROM agent_step s "
+                "JOIN agent_run r ON s.run_id=r.id WHERE r.session_id=%s))", sid, sid)
+    await write("DELETE FROM agent_step WHERE run_id IN (SELECT id FROM agent_run WHERE session_id=%s)", sid)
+    await write("DELETE FROM message_feedback WHERE message_id IN (SELECT id FROM chat_message WHERE session_id=%s)", sid)
+    await write("DELETE FROM message_reference WHERE message_id IN (SELECT id FROM chat_message WHERE session_id=%s)", sid)
+    await write("DELETE FROM agent_run WHERE session_id=%s", sid)
+    await write("DELETE FROM chat_message WHERE session_id=%s", sid)
+    await write("DELETE FROM chat_session WHERE id=%s", sid)
+
+
 async def hub_reference(source, hub_kb):
     """Resolve one cited UUID pair to real course PKs under the caller's KB lock.
 

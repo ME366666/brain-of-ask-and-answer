@@ -51,6 +51,8 @@ async def interrupted(state):
     # Never store an unverified draft or partial answer.
     with CancelScope(shield=True):
         async with in_transaction():
+            if not await storage.Session.filter(id=state["session_id"]).select_for_update().first():
+                return
             turn, created = await storage.Turn.get_or_create(
                 request_id=state["request_id"],
                 defaults={"session_id": state["session_id"], "question": state["question"],

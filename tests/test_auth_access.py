@@ -36,6 +36,8 @@ def test_history_and_citations_require_current_access(client, monkeypatch, case)
     monkeypatch.setitem(identity.DEMO, "demo-alice", actor)
     assert sid not in {row["id"] for row in client.get("/api/sessions").json()}
     assert client.get(messages).status_code == 404
+    assert client.delete(f"/api/sessions/{sid}").status_code == 404
+    assert client.portal.call(storage.Session.filter(id=sid).exists)
     assert client.get(citation).status_code == 404
     for path in ("/api/chat", "/api/chat/stream"):
         response = client.post(path, json={**question, "session_id": sid})

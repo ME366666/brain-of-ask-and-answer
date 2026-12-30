@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, nextTick, watch, onMounted, onUnmounted } from 'vue'
-import { get, ask, put } from '../api.js'
+import { get, ask, put, remove } from '../api.js'
 import { profile } from '../auth.js'
 
 import { ChartNoAxesColumn, PanelLeft, Settings2, X } from 'lucide-vue-next'
@@ -113,6 +113,45 @@ function resetView() {
   sourceVersion++
   rows.value = []; sid.value = null; input.value = ''; error.value = ''; side.value = false
 }
+const deleteDialog = ref(), target = ref(null), deleteError = ref('')
+function requestDelete(item) {
+  if (busy.value) return
+  target.value = item
+  deleteError.value = ''
+  nextTick(() => deleteDialog.value?.showModal())
+}
+function cancelDelete() {
+  if (busy.value) return
+  deleteDialog.value?.close()
+  target.value = null
+}
+async function confirmDelete() {
+  if (!target.value || busy.value) return
+  const id = target.value.id
+  deleteError.value = ''
+  busy.value = true
+  try {
+    await remove('sessions/' + encodeURIComponent(id))
+    revision++ // Ignore a session list requested before this deletion.
+    history.value = history.value.filter(s => s.id !== id)
+    if (sid.value === id) {
+      resetView()
+      remember()
+      nextTick(() => composer.value?.focus())
+    }
+  } catch (e) {
+    if (e.status === 401 || e.name === 'AbortError') return
+    if (e.status === 404) await loadAccess()
+    if (e.status !== 404 || !bases.value.length || history.value.some(s => s.id === id)) {
+      deleteError.value = '删除失败，' + (e.status === 405 ? '请重启后端服务后重试。' : '请稍后重试。')
+      return
+    }
+  } finally {
+    busy.value = false
+  }
+  cancelDelete()
+}
+
 async function open(item) {
   if (busy.value) return
   resetView(); busy.value = true
@@ -202,6 +241,7 @@ async function handleError(e) {
 let revision = 0
 async function loadAccess(restore=false) {
   const version = ++revision
+  const previousId = sid.value
   try {
     const [info, allowed, sessions] = await Promise.all([
       get('health'), get('knowledge-bases'), allSessions()
@@ -211,12 +251,13 @@ async function loadAccess(restore=false) {
     if (info.agentic && info.generation !== 'qwen' && allowed.length) {
       allowed.unshift({ id: ALL, name: '全部知识库（智能检索）', local_only: allowed.some(b => b.local_only) })
     }
-    if (kb.value === ALL && sid.value && !sessions.some(s => s.id === sid.value)) resetView()
     bases.value = allowed
     history.value = sessions.filter(s => allowed.some(b => b.id === s.kb_id))
     if (!allowed.some(b => b.id === kb.value)) {
       resetView()
       kb.value = allowed[0]?.id || ''
+    } else if (previousId && previousId === sid.value && !history.value.some(s => s.id === previousId)) {
+      resetView()
     }
     error.value = ''
     const saved = savedView()
@@ -264,8 +305,20 @@ onUnmounted(() => {
   <p v-if="active && checking" class="loading" role="status">正在核对知识库权限…</p>
   <div class="shell" :class="{ collapsed }" v-else-if="active">
     <WorkspaceSide :bases="bases" :kb="kb" :history="history" :sid="sid" :side="side" :busy="busy"
-      @reset="kb=bases[0]?.id || ''; reset()" @select="selectBase" @toggle="toggleSide" @close="side=false" @open="open"
+      @reset="kb=bases[0]?.id || ''; reset()" @select="selectBase" @toggle="toggleSide" @close="side=false" @open="open" @delete="requestDelete"
       @logout="emit('logout')" @admin="emit('admin',kb===ALL ? bases[1]?.id : kb)"/>
+    <dialog ref="deleteDialog" class="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-details"
+            @cancel.prevent="cancelDelete" @click.self="cancelDelete">
+      <div class="dialog-body">
+        <h3 id="delete-title">删除会话？</h3>
+        <p id="delete-details">将永久删除「<strong>{{ target?.title }}</strong>」中的全部问答和反馈。此操作无法撤销。</p>
+        <div v-if="deleteError" role="alert">{{ deleteError }}</div>
+        <div class="delete-actions">
+          <button autofocus :disabled="busy" @click="cancelDelete">取消</button>
+          <button class="confirm-delete" :disabled="busy" @click="confirmDelete">{{ busy ? '正在删除…' : '删除' }}</button>
+        </div>
+      </div>
+    </dialog>
     <main class="workspace" :class="{empty:!rows.length}">
       <dialog class="agent-stats" ref="stats" aria-label="模型用量" @click.self="stats.close()">
         <div class="dialog-body">

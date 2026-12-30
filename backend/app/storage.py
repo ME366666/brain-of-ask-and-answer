@@ -6,7 +6,9 @@ from . import config
 from .services import course
 from fastapi import HTTPException
 from tortoise import Model, fields
+from tortoise.expressions import Subquery
 from tortoise.transactions import in_transaction
+from .models.document import Feedback
 from .schemas import Ask, Identity, Result, Trace
 from .identity import authorize
 from .ai.queries import history_context
@@ -44,11 +46,25 @@ def scope_ids(actor):
 def owned(actor: Identity):
     return Session.filter(tenant=actor.tenant_id, owner=actor.user_id, kb_id__in=scope_ids(actor))
 
-async def load_session(actor: Identity, sid: str):
-    session = await owned(actor).filter(id=sid).first()
+
+async def load_session(actor: Identity, sid: str, *, lock=False):
+    query = owned(actor).filter(id=sid)
+    session = await (query.select_for_update() if lock else query).first()
     if not session:
         raise HTTPException(404, "会话不存在或已无权限")
     return session
+
+
+async def delete_session(actor: Identity, sid: str):
+    async with in_transaction():
+        session = await load_session(actor, sid, lock=True)
+        if config.COURSE:
+            await course.delete_session(session)
+        # Feedback is keyed by request ID. Turn and RunLog cascade via foreign keys.
+        requests = Turn.filter(session_id=session.id).values("request_id")
+        await Feedback.filter(request_id__in=Subquery(requests)).delete()
+        await session.delete()
+
 
 async def recent_context(sid: str, hub_base: str | None = None, *, online=False) -> str:
     """中断记录保留在时间线，但不占用四轮追问窗口。"""
@@ -109,15 +125,19 @@ async def save(question: str, result: Result, summary: Trace):
     saved = result.model_dump()
     if not result.agent and summary:
         saved["_mode"] = summary.generation
-    if config.COURSE and result.citations:
-        first = result.citations[0]
-        hub_base = config.course_hub_id(first.tenant_id, first.kb_id)
-        if (await Session.get(id=result.session_id)).kb_id.startswith("all:"):
-            saved["_hub_bases"] = {c.kb_id: config.course_hub_id(c.tenant_id, c.kb_id)
-                                   for c in result.citations}
-        elif hub_base:
-            saved["_hub_base"] = hub_base
     async with in_transaction():
+        # Another tab may have deleted this session during generation.
+        session = await Session.filter(id=result.session_id).select_for_update().first()
+        if not session:
+            raise HTTPException(404, "会话已删除，请新建会话")
+        if config.COURSE and result.citations:
+            first = result.citations[0]
+            hub_base = config.course_hub_id(first.tenant_id, first.kb_id)
+            if session.kb_id.startswith("all:"):
+                saved["_hub_bases"] = {c.kb_id: config.course_hub_id(c.tenant_id, c.kb_id)
+                                       for c in result.citations}
+            elif hub_base:
+                saved["_hub_base"] = hub_base
         turn = await Turn.create(session_id=result.session_id, request_id=result.request_id,
                                  question=question, result=saved)
         await RunLog.create(turn=turn, summary=summary.model_dump())
