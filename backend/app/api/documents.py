@@ -1,6 +1,9 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, UploadFile
+from typing import Literal
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, UploadFile
 
 from .. import config
+from ..schemas import DTO
 from ..services import library
 from ..services.knowledge_bases import BUILTINS, active
 from .users import admin
@@ -41,6 +44,19 @@ async def detail(kb_id: str, key: str, actor=Depends(local_manager)):
         if item["id"] == key:
             return item
     raise HTTPException(404, "文档不存在")
+
+
+class DocumentContent(DTO):
+    id: str
+    name: str
+    source: Literal["parsed", "chunks"]
+    text: str
+
+
+@router.get("/{key}/content", summary="管理员阅读文档全文")
+async def content(kb_id: str, key: str, response: Response, actor=Depends(local_manager)) -> DocumentContent:
+    response.headers["Cache-Control"] = "no-store"
+    return await library.document_content(actor.tenant, kb_id, key)
 
 
 @router.delete("/{key}", status_code=204)

@@ -12,8 +12,46 @@ from ..schemas import Chunk, Hit, SearchOut
 from .course import rows, insert, write
 
 
+def course_id(value):
+    return value.isascii() and value.isdecimal() and len(value) <= 20 and str(int(value)) == value
+
+
+async def document_index(tenant, kb):
+    """List metadata without loading all document bodies into memory."""
+    if tenant != "demo" or not course_id(kb):
+        return []
+    return await rows(
+        "SELECT d.id,d.name,COUNT(c.id) AS chunk_count FROM knowledge_document d "
+        "JOIN knowledge_base b ON b.id=d.kb_id AND b.status='正常' "
+        "LEFT JOIN knowledge_chunk c ON c.document_id=d.id AND c.kb_id=d.kb_id AND c.chunk_type<>'父块' "
+        "WHERE d.kb_id=%s AND d.parse_status='解析完成' GROUP BY d.id,d.name", kb)
+
+
+async def document_text(tenant, kb, key):
+    if tenant != "demo" or not course_id(kb) or not course_id(key):
+        return None
+    # Both reads check the library and the document, including after a concurrent removal.
+    scope = ("FROM knowledge_document d JOIN knowledge_base b ON b.id=d.kb_id AND b.status='正常' "
+             "WHERE d.kb_id=%s AND d.id=%s AND d.parse_status='解析完成'")
+    doc = await rows("SELECT d.name,d.parsed_text " + scope, kb, key)
+    if not doc:
+        return None
+    text = doc[0]["parsed_text"]
+    if text and text.strip():
+        return doc[0]["name"], "parsed", text
+    parts = await rows(
+        "SELECT c.chunk_type,c.content FROM knowledge_chunk c "
+        "WHERE c.kb_id=%s AND c.document_id=%s AND EXISTS (SELECT 1 " + scope + ") "
+        "ORDER BY c.chunk_index,c.id", kb, key, kb, key)
+    # Parent chunks overlap their children. Use them only for parent-only imports.
+    body = [row for row in parts if row["chunk_type"] != "父块"] or parts
+    if body:
+        return doc[0]["name"], "chunks", "\n\n".join(row["content"] for row in body)
+    return None
+
+
 async def chunks(tenant, kb):
-    if tenant != "demo" or not kb.isascii() or not kb.isdecimal() or str(int(kb)) != kb:
+    if tenant != "demo" or not course_id(kb):
         return []
     docs = await rows(
         "SELECT c.id,c.document_id,c.chunk_index,c.title_path,c.content,d.name "

@@ -1,11 +1,13 @@
 <script setup>
 import { ref } from 'vue'
-import { Folder, Pencil, Plus, Upload } from 'lucide-vue-next'
+import { BookOpen, Folder, Pencil, Plus, Upload } from 'lucide-vue-next'
 import { patch, post, remove } from '../api.js'
+import KnowledgeReader from './KnowledgeReader.vue'
 import AdminDialog from './AdminDialog.vue'
 
 defineProps({ libraries: Array })
 const emit = defineEmits(['changed', 'documents'])
+const reading = ref(null)
 const draft = ref(null), busy = ref(false), error = ref(''), notice = ref('')
 
 function edit(item) {
@@ -58,12 +60,14 @@ async function submit(retire = false) {
         </div>
       </div>
       <div class="kb-tools">
+        <button class="ghost browse-docs" @click="reading = item"><BookOpen :size="15" />查看内容</button>
         <button class="ghost upload-docs" @click="emit('documents', item)"><Upload :size="15" />上传文档</button>
         <button v-if="item.editable" class="icon-btn edit-library" title="编辑知识库" :aria-label="'编辑「' + item.name + '」'"
                 @click="edit(item)"><Pencil /></button>
       </div>
     </article>
 
+    <KnowledgeReader v-if="reading" :library="reading" @close="reading = null" />
     <AdminDialog v-if="draft" class="kb-editor" :title="draft.id ? '编辑知识库' : '新建知识库'"
                  :busy="busy" @close="draft = null">
       <form @submit.prevent="submit()">

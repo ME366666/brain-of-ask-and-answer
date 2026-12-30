@@ -906,6 +906,65 @@
         }
       }
     },
+    "/api/knowledge-bases/{kb_id}/documents/{key}/content": {
+      "get": {
+        "tags": [
+          "文档管理"
+        ],
+        "summary": "管理员阅读文档全文",
+        "operationId": "content_api_knowledge_bases__kb_id__documents__key__content_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kb Id"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentContent"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/knowledge-bases/{kb_id}/documents/analysis/quality": {
       "get": {
         "tags": [
@@ -1758,6 +1817,39 @@
           "kb_ids"
         ],
         "title": "Details"
+      },
+      "DocumentContent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "parsed",
+              "chunks"
+            ],
+            "title": "Source"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "source",
+          "text"
+        ],
+        "title": "DocumentContent"
       },
       "EvaluationIn": {
         "properties": {
