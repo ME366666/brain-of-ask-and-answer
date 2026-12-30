@@ -56,12 +56,12 @@ async function submit(retire = false) {
         <div>
           <h3>{{ item.name }}</h3>
           <p v-if="item.description" :title="item.description">{{ item.description }}</p>
-          <span class="kb-id" :title="item.id">编号 {{ item.id }}</span>
+          <span class="kb-id" :title="item.id">编号 {{ item.id }}{{ item.from_hub ? " · 第一组知识中枢（只读）" : "" }}</span>
         </div>
       </div>
       <div class="kb-tools">
         <button class="ghost browse-docs" @click="reading = item"><BookOpen :size="15" />查看内容</button>
-        <button class="ghost upload-docs" @click="emit('documents', item)"><Upload :size="15" />上传文档</button>
+        <button v-if="!item.from_hub" class="ghost upload-docs" @click="emit('documents', item)"><Upload :size="15" />上传文档</button>
         <button v-if="item.editable" class="icon-btn edit-library" title="编辑知识库" :aria-label="'编辑「' + item.name + '」'"
                 @click="edit(item)"><Pencil /></button>
       </div>

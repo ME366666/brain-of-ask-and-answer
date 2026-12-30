@@ -82,6 +82,9 @@ def main():
     if not any(models.glob("Qwen2.5-0.5B-Instruct/*/model_q4.onnx")):
         run(PYTHON, "-m", "scripts.download_hyde", "--model-only")
     run(*COMPOSE, "up", "-d", "--wait")
+    if (ROOT / ".env.hub").is_file():
+        run("docker", "compose", "--env-file", ".env.hub", "-f", "compose.hub.yaml",
+            "up", "-d", "--wait", "--wait-timeout", "180", "--pull", "never")
     run(PYTHON, "-m", "scripts.dual_check")
     if "--check" in sys.argv:
         return

@@ -4,7 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 
 from .. import config
 from ..schemas import DTO
-from ..services import library
+from ..services import knowledge_hub, library
 from ..services.knowledge_bases import BUILTINS, active
 from .users import admin
 
@@ -14,6 +14,12 @@ router = APIRouter(prefix="/api/knowledge-bases/{kb_id}/documents", tags=["文�
 async def manager(kb_id: str, actor=Depends(admin)):
     if kb_id not in BUILTINS.get(actor.tenant, ()) and not await active(actor.tenant).filter(id=kb_id).exists():
         raise HTTPException(404, "知识库不存在")
+    return actor
+
+
+async def reader(kb_id: str, actor=Depends(manager)):
+    if config.MODE not in ("local", "course"):
+        raise HTTPException(409, "请在 local 或 course 模式读取文档")
     return actor
 
 
@@ -31,16 +37,24 @@ async def upload(kb_id: str, file: UploadFile, tasks: BackgroundTasks, backgroun
     return await library.upload(actor, kb_id, file, tasks if background else None)
 
 
+async def inventory(tenant, kb_id):
+    hub = config.course_hub_id(tenant, kb_id)
+    if hub:
+        return await knowledge_hub.read_documents(hub)
+    return await library.inventory(tenant, kb_id)
+
+
 @router.get("")
 async def documents(kb_id: str, page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
-                    actor=Depends(local_manager)):
-    items = await library.inventory(actor.tenant, kb_id)
+                    actor=Depends(reader)):
+    items = await inventory(actor.tenant, kb_id)
     return {"items": items[(page-1)*size:page*size], "total": len(items)}
 
 
 @router.get("/{key}")
-async def detail(kb_id: str, key: str, actor=Depends(local_manager)):
-    for item in await library.inventory(actor.tenant, kb_id):
+async def detail(kb_id: str, key: str, actor=Depends(reader)):
+    items = await inventory(actor.tenant, kb_id)
+    for item in items:
         if item["id"] == key:
             return item
     raise HTTPException(404, "文档不存在")
@@ -54,8 +68,11 @@ class DocumentContent(DTO):
 
 
 @router.get("/{key}/content", summary="管理员阅读文档全文")
-async def content(kb_id: str, key: str, response: Response, actor=Depends(local_manager)) -> DocumentContent:
+async def content(kb_id: str, key: str, response: Response, actor=Depends(reader)) -> DocumentContent:
     response.headers["Cache-Control"] = "no-store"
+    hub = config.course_hub_id(actor.tenant, kb_id)
+    if hub:
+        return await knowledge_hub.read_documents(hub, key)
     return await library.document_content(actor.tenant, kb_id, key)
 
 

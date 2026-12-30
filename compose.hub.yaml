@@ -1,0 +1,38 @@
+# Optional local Knowledge Hub. The course stack owns PostgreSQL, never start
+# the upstream project's separate postgres service alongside this file.
+name: qa-hub
+services:
+  embeddings:
+    image: knowledge-backend:latest
+    command: ["python", "-m", "uvicorn", "hub_embeddings:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    volumes:
+      - ./scripts/hub_embeddings.py:/app/hub_embeddings.py:ro
+    environment:
+      HUB_EMBED_TOKEN: ${HUB_EMBED_TOKEN:?run scripts.hub_setup}
+      OMP_NUM_THREADS: "2"
+    restart: unless-stopped
+  hub:
+    image: knowledge-backend:latest
+    command: ["python", "-m", "uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    ports: ["127.0.0.1:8010:8000"]
+    environment:
+      DATABASE_URL: postgresql://zhilan_hub:${HUB_DB_PASSWORD:?run scripts.hub_setup}@ai-rag-pgvector:5432/ai_rag_vector
+      EMBEDDING_MODEL: all-MiniLM-L6-v2
+      EMBEDDING_DIMENSION: "384"
+      EMBEDDING_BASE_URL: http://embeddings:8000/v1
+      DASHSCOPE_API_KEY: ${HUB_EMBED_TOKEN:?run scripts.hub_setup}
+      CONTEXTUAL_ENABLED: "false"
+    volumes:
+      - hub-files:/app/data
+    networks: [default, course]
+    depends_on:
+      embeddings:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  course:
+    external: true
+    name: qa-course_default
+volumes:
+  hub-files:

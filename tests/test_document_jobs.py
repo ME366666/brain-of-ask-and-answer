@@ -144,3 +144,46 @@ def test_course_read_prefers_parsed_text_and_skips_duplicate_parents(client, mon
     assert fetch(library.document_content, "demo", "207", "129")["text"] == "开头\n\n结尾"
     assert fetch(course_search.document_text, "other", "207", "129") is None
     assert fetch(course_search.document_text, "demo", "207", "129x") is None
+
+
+def test_hub_admin_reader_is_scoped_and_read_only(client, upload_target, monkeypatch):
+    from uuid import uuid4
+    import httpx
+    from backend.app.services import knowledge_hub
+
+    url, admin_headers, set_role = upload_target
+    local = url.split("/")[3]
+    base, key = str(uuid4()), str(uuid4())
+    row = dict(id=key, knowledge_base_id=base, title="上游文档", total_chunks=3,
+               content="正文。登录密码：abcd1234", status="completed", file_path="PRIVATE_PATH")
+    calls = []
+
+    def upstream(request):
+        calls.append(request.url.path)
+        assert "token" not in request.headers and "authorization" not in request.headers
+        if request.url.path == f"/knowledge/bases/{base}/documents":
+            return httpx.Response(200, json=[row])
+        assert request.url.path == f"/knowledge/documents/{key}"
+        return httpx.Response(200, json=row)
+
+    monkeypatch.setattr(config, "course_hub_id", lambda tenant, kb: base if kb == local else None)
+    monkeypatch.setattr(knowledge_hub, "client", lambda: httpx.AsyncClient(
+        transport=httpx.MockTransport(upstream), base_url="http://hub.test/"))
+    info = client.get("/api/knowledge-bases/managed", headers=admin_headers).json()
+    assert next(i for i in info if i["id"] == local)["from_hub"]
+    index = client.get(url, headers=admin_headers)
+    assert index.json()["items"][0]["chunk_count"] == 3
+    assert "PRIVATE_PATH" not in index.text and "abcd1234" not in index.text
+    path = f"{url}/{key}"
+    assert client.get(path, headers=admin_headers).json()["id"] == key
+    assert client.get(path + "/content", headers=admin_headers).json()["text"] == "正文。登录密码：[已隐藏]"
+    assert client.delete(path, headers=admin_headers).status_code == 409
+    assert send(client, url, admin_headers).status_code == 409
+    assert client.get(url + "/invalid/content", headers=admin_headers).status_code == 404
+    row["knowledge_base_id"] = str(uuid4())
+    assert client.get(path + "/content", headers=admin_headers).status_code == 404
+    assert client.get(url, headers=admin_headers).status_code == 502
+    client.portal.call(set_role, "employee")
+    calls.clear()
+    assert client.get(path + "/content", headers=admin_headers).status_code == 403
+    assert not calls
