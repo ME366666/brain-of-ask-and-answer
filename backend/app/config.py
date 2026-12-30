@@ -99,8 +99,11 @@ def online_for(kb):
     return not BGE_COURSE or (kb in DEEPSEEK_KBS and bool(API_KEY))
 
 
+ALL_KB = '__all__'
+
+
 def request_online(state):
-    return state.get("mode") != "extract" and online_for(state.get("kb_id"))
+    return state.get("mode") != "extract" and all(online_for(k) for k in (state.get("scopes") or [state.get("kb_id")]))
 
 
 MODEL_TIMEOUT = float(os.getenv("DEEPSEEK_TIMEOUT", "25"))

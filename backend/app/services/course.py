@@ -80,9 +80,14 @@ async def new_base(actor, data):
 
 
 async def new_session(session):
-    apps = await rows("SELECT a.id FROM qa_app a JOIN qa_app_kb b ON b.app_id=a.id "
-                      "JOIN knowledge_base k ON k.id=b.kb_id WHERE b.kb_id=%s "
-                      "AND a.status='正常' AND k.status='正常' ORDER BY a.id LIMIT 1", session.kb_id)
+    if session.kb_id.startswith("all:"):
+        await insert("INSERT INTO qa_app (name,app_code,agent_enabled) VALUES "
+                     "('全部知识库（智能检索）','qa-all-v12','是') ON DUPLICATE KEY UPDATE id=id")
+        apps = await rows("SELECT id FROM qa_app WHERE app_code='qa-all-v12' AND status='正常'")
+    else:
+        apps = await rows("SELECT a.id FROM qa_app a JOIN qa_app_kb b ON b.app_id=a.id "
+                          "JOIN knowledge_base k ON k.id=b.kb_id WHERE b.kb_id=%s "
+                          "AND a.status='正常' AND k.status='正常' ORDER BY a.id LIMIT 1", session.kb_id)
     if not apps:
         raise HTTPException(409, "知识库尚未关联启用的问答应用")
     await insert("INSERT INTO chat_session (session_no,app_id,user_id,title) VALUES (%s,%s,%s,%s)",
@@ -133,16 +138,17 @@ async def save_references(mid, result):
     citations = result["citations"]
     if not citations:
         return
-    kb = citations[0]["kb_id"]
-    hub_kb = result.get("_hub_base")
-    if hub_kb:
+    first = citations[0]["kb_id"]
+    mappings = result.get("_hub_bases", {first: result.get("_hub_base")})
+    for kb in sorted(k for k in mappings if mappings[k]):
         # Serialize creation for this library only, including concurrent first citations.
         if not await rows("SELECT id FROM knowledge_base WHERE id=%s AND status='正常' FOR UPDATE", kb):
             raise ValueError("Inactive course library")
     for rank, c in enumerate(citations, 1):
+        if c["kb_id"] not in mappings:
+            raise ValueError("Mixed citation libraries")
+        hub_kb = mappings.get(c["kb_id"])
         if hub_kb:
-            if c["kb_id"] != kb:
-                raise ValueError("Mixed citation libraries")
             doc_id, chunk_id = await hub_reference(c, hub_kb)
         else:
             doc_id, chunk_id = int(c["doc_id"]), int(c["chunk_id"])

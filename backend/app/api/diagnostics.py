@@ -38,7 +38,7 @@ async def query(body: EvaluationIn, response: Response, actor: Identity = Depend
 async def trace(request_id: str, access: tuple[Identity, bool] = Depends(trace_actor)):
     actor, ops = access
     permitted = storage.Turn.filter(request_id=request_id, session__tenant=actor.tenant_id,
-                                    session__kb_id__in=actor.kb_ids)
+                                    session__kb_id__in=storage.scope_ids(actor))
     if not ops:
         permitted = permitted.filter(session__owner=actor.user_id)
     turn = await permitted.first()

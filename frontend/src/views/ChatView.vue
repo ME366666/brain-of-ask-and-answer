@@ -58,12 +58,22 @@ function chooseMode(value) {
   nextTick(() => composer.value?.focus())
 }
 const ready = computed(() => bases.value.length > 0)
-const samples = computed(() => kb.value === 'hr' || kb.value === '207' ? [
+const ALL = '__all__'
+const samples = computed(() => {
+  const ids = kb.value === ALL ? bases.value.map(b => b.id) : [kb.value]
+  const hr = ids.some(id => ['hr','207'].includes(id))
+  const enterprise = bases.value.some(b => ids.includes(b.id) && (b.id === 'enterprise' || b.name === '企业实训资料'))
+  if (hr && enterprise) return [
+    '年假提前几天申请？ERR-3011 如何处理？', 'NET 慢闪是什么意思？', '请两天假需要谁审批？',
+    '漏打卡怎么补卡？', '普通员工去北京出差住宿上限是多少？', '研发岗位试用期工资是多少？'
+  ]
+  return hr ? [
   '年休假需要提前几天申请？','请两天假需要谁审批？','漏打卡怎么补卡？','研发岗位试用期工资是多少？', ...(health.value?.agentic ? ['婚假有多少天？研发岗位试用期工资是多少？','病假需要哪些材料？申请病假要提前几天？'] : [])
-] : (kb.value==='enterprise' || bases.value.some(b=>b.id===kb.value && b.name==='企业实训资料')) ? [
+] : enterprise ? [
   'ERR-3011 的触发条件是什么？','NET 慢闪是什么意思？',
   '普通员工去北京出差住宿上限是多少？','ERR-5021 怎么处理？整机质保多久？'
-] : kb.value==='fixture' ? ['试用期员工如何申请年假？','年休假要提前几天申请？'] : [])
+] : ids.includes('fixture') ? ['试用期员工如何申请年假？','年休假要提前几天申请？'] : []
+})
 const usage = ref(null)
 const stats = ref()
 async function showUsage() {
@@ -170,7 +180,7 @@ async function source(turn,index,locate=false) {
   error.value=''
   try {
     const data=await get('citations/'+turn.result.request_id+'/'+(index+1)+(locate?'?context=true':''))
-    if (version!==sourceVersion || !props.active || data.kb_id!==kb.value) return
+    if (version!==sourceVersion || !props.active || data.kb_id!==turn.result.citations[index]?.kb_id || !bases.value.some(b=>b.id===data.kb_id)) return
     turn.source=data
     turn.show=index
     if (locate) {
@@ -198,6 +208,10 @@ async function loadAccess(restore=false) {
     ])
     if (version !== revision) return
     health.value = info
+    if (info.agentic && info.generation !== 'qwen' && allowed.length) {
+      allowed.unshift({ id: ALL, name: '全部知识库（智能检索）', local_only: allowed.some(b => b.local_only) })
+    }
+    if (kb.value === ALL && sid.value && !sessions.some(s => s.id === sid.value)) resetView()
     bases.value = allowed
     history.value = sessions.filter(s => allowed.some(b => b.id === s.kb_id))
     if (!allowed.some(b => b.id === kb.value)) {
@@ -250,8 +264,8 @@ onUnmounted(() => {
   <p v-if="active && checking" class="loading" role="status">正在核对知识库权限…</p>
   <div class="shell" :class="{ collapsed }" v-else-if="active">
     <WorkspaceSide :bases="bases" :kb="kb" :history="history" :sid="sid" :side="side" :busy="busy"
-      @reset="reset" @select="selectBase" @toggle="toggleSide" @close="side=false" @open="open"
-      @logout="emit('logout')" @admin="emit('admin',kb)"/>
+      @reset="kb=bases[0]?.id || ''; reset()" @select="selectBase" @toggle="toggleSide" @close="side=false" @open="open"
+      @logout="emit('logout')" @admin="emit('admin',kb===ALL ? bases[1]?.id : kb)"/>
     <main class="workspace" :class="{empty:!rows.length}">
       <dialog class="agent-stats" ref="stats" aria-label="模型用量" @click.self="stats.close()">
         <div class="dialog-body">
@@ -274,11 +288,11 @@ onUnmounted(() => {
             <ChartNoAxesColumn :size="17" /><span>用量</span>
           </button>
           <ThemeToggle />
-          <button class="icon-btn act" title="账号与授权" aria-label="账号与授权" :disabled="busy" @click="emit('admin',kb)"><Settings2 /></button>
+          <button class="icon-btn act" title="账号与授权" aria-label="账号与授权" :disabled="busy" @click="emit('admin',kb===ALL ? bases[1]?.id : kb)"><Settings2 /></button>
         </div>
       </header>
       <section class="feed" v-show="rows.length" ref="feed" aria-label="对话记录">
-        <MessageTurn v-for="(turn,i) in rows" :key="i" :turn="turn" :steps="steps" :labels="labels"
+        <MessageTurn :bases="bases" v-for="(turn,i) in rows" :key="i" :turn="turn" :steps="steps" :labels="labels"
           @rate="rate" @source="source" :busy="busy" :current-mode="mode" @offline="chooseMode('extract')" />
       </section>
       <WelcomePanel :empty="!rows.length" :kb="kb" :ready="ready" :samples="samples" :busy="busy"

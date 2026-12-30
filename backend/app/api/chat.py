@@ -29,12 +29,11 @@ class Rating(DTO):
 @router.put("/api/requests/{request_id}/feedback")
 async def feedback(request_id: str, body: Rating, actor: Identity = Depends(current)):
     turn = await storage.Turn.filter(request_id=request_id, session__tenant=actor.tenant_id,
-                                     session__owner=actor.user_id, session__kb_id__in=actor.kb_ids).first()
+                                     session__owner=actor.user_id, session__kb_id__in=storage.scope_ids(actor)).first()
     if not turn or turn.result["status"] != "answered":
         raise HTTPException(404, "没有可评价的回答")
     if turn.result["citations"]:
-        kb = turn.result["citations"][0]["kb_id"]
-        hidden = await library.removed(actor.tenant_id, kb)
+        hidden = await hidden_docs(actor, turn.result, {})
         if library.redacted(turn.result, hidden)["status"] != "answered":
             raise HTTPException(404, "引用资料已移除")
     async with in_transaction():
@@ -49,7 +48,7 @@ async def usage(actor: Identity = Depends(current)):
     # Scope is identical to the session list. Only return aggregates.
     turns = await storage.Turn.filter(
         session__tenant=actor.tenant_id, session__owner=actor.user_id,
-        session__kb_id__in=actor.kb_ids).order_by("-id").limit(100).values_list("result", flat=True)
+        session__kb_id__in=storage.scope_ids(actor)).order_by("-id").limit(100).values_list("result", flat=True)
     rows = [t["agent"] for t in turns if t.get("agent")]
     return dict(questions=len(rows), calls=sum(r["calls"] for r in rows),
                 tokens=sum(r["tokens"] for r in rows),
@@ -60,8 +59,26 @@ async def usage(actor: Identity = Depends(current)):
 @router.get("/api/sessions")
 async def sessions(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
                    actor: Identity = Depends(current)):
-    return await storage.owned(actor).order_by("-created", "-id").offset((page-1)*size).limit(size).values(
+    items = await storage.owned(actor).order_by("-created", "-id").offset((page-1)*size).limit(size).values(
         "id", "kb_id", "title", "created")
+    for item in items:
+        if item["kb_id"].startswith("all:"):
+            item["kb_id"] = config.ALL_KB
+    return items
+
+
+async def hidden_docs(actor, result, cache):
+    hidden = set()
+    for c in result["citations"]:
+        kb = c["kb_id"]
+        if kb not in actor.kb_ids:
+            raise HTTPException(403, "知识库授权已变化")
+        if kb not in cache:
+            cache[kb] = await library.removed(actor.tenant_id, kb)
+        if c["doc_id"] in cache[kb]:
+            hidden.add(c["doc_id"])
+    return hidden
+
 
 @router.get("/api/sessions/{sid}/messages")
 async def messages(sid: str, page: int = Query(1, ge=1), size: int = Query(50, ge=1, le=100),
@@ -69,10 +86,12 @@ async def messages(sid: str, page: int = Query(1, ge=1), size: int = Query(50, g
     session = await storage.load_session(actor, sid)
     rows = await storage.Turn.filter(session_id=sid).order_by("id").offset((page-1)*size).limit(size).values(
         "question", "result")
-    hidden = await library.removed(actor.tenant_id, session.kb_id)
+    cache = {}
     for row in rows:
         row["result"].pop("_hub_base", None)
         row["result"].pop("_mode", None)
+        row["result"].pop("_hub_bases", None)
+        hidden = await hidden_docs(actor, row["result"], cache)
         row["result"] = library.redacted(row["result"], hidden)
     visible = {row["result"]["request_id"]: row for row in rows
                if row["result"]["status"] == "answered"}
@@ -87,13 +106,13 @@ async def messages(sid: str, page: int = Query(1, ge=1), size: int = Query(50, g
 @router.get("/api/citations/{request_id}/{index}")
 async def citation(request_id: str, index: int, actor: Identity = Depends(current), context: bool = False):
     turn = await storage.Turn.filter(request_id=request_id, session__tenant=actor.tenant_id,
-                                     session__owner=actor.user_id, session__kb_id__in=actor.kb_ids).first()
+                                     session__owner=actor.user_id, session__kb_id__in=storage.scope_ids(actor)).first()
     if turn is None or not 1 <= index <= len(turn.result["citations"]):
         raise HTTPException(404, "未找到可访问的引用")
     source = turn.result["citations"][index-1]
-    if source["doc_id"] in await library.removed(actor.tenant_id, source["kb_id"]):
+    if source["kb_id"] not in actor.kb_ids or source["doc_id"] in await library.removed(actor.tenant_id, source["kb_id"]):
         raise HTTPException(404, "引用资料已移除")
-    hub_base = turn.result.get("_hub_base")
+    hub_base = turn.result.get("_hub_bases", {}).get(source["kb_id"], turn.result.get("_hub_base"))
     if hub_base and hub_base != config.course_hub_id(actor.tenant_id, source["kb_id"]):
         raise HTTPException(409, "知识中枢映射已变化，无法核对原始引用")
     if config.MODE == "http" or hub_base:

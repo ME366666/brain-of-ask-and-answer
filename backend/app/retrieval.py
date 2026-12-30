@@ -64,7 +64,7 @@ def rrf(hits: SearchOut) -> list[Chunk]:
     for channel in (hits.bm25, hits.vector):
         seen = set()
         for h in sorted(channel, key=lambda item: item.rank):
-            key = (h.doc_id, h.chunk_id)
+            key = (h.kb_id, h.doc_id, h.chunk_id)
             if key not in seen:
                 seen.add(key)
                 scores[key] += 1 / (60 + h.rank)
@@ -85,7 +85,7 @@ def fused(channels):
     for hits in channels:
         for ranking in (hits.bm25, hits.vector):
             for h in ranking:
-                key = (h.doc_id, h.chunk_id)
+                key = (h.kb_id, h.doc_id, h.chunk_id)
                 c = Chunk(**h.model_dump(exclude={"score", "rank"}))
                 if chunks.setdefault(key, c) != c:
                     raise ValueError("inconsistent source")

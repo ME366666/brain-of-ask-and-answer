@@ -17,11 +17,18 @@ async def recheck(state, auth, result):
     original = state["actor"]
     if (actor.user_id, actor.tenant_id) != (original.user_id, original.tenant_id):
         raise HTTPException(403, "账号已变更")
-    authorize(actor, state["kb_id"])
-    hidden = await removed(actor.tenant_id, state["kb_id"])
-    if any(c.doc_id in hidden or c.tenant_id != actor.tenant_id or c.kb_id != state["kb_id"]
-           for c in result.citations):
-        raise HTTPException(403, "引用资料已不可用")
+    scopes = set(state.get("scopes") or [state["kb_id"]])
+    if state.get("scopes") and scopes != set(actor.kb_ids):
+        raise HTTPException(403, "授权范围已变化，请重新提问")
+    if not state.get("scopes"):
+        authorize(actor, state["kb_id"])
+    for kb in {c.kb_id for c in result.citations}:
+        if kb not in scopes:
+            raise HTTPException(403, "引用超出查询范围")
+        hidden = await removed(actor.tenant_id, kb)
+        if any(c.kb_id == kb and (c.doc_id in hidden or c.tenant_id != actor.tenant_id)
+               for c in result.citations):
+            raise HTTPException(403, "引用资料已不可用")
 
 
 async def checked_events(state, run, auth):

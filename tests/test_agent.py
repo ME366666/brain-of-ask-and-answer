@@ -59,6 +59,19 @@ def test_scoped_retry_success(client, monkeypatch):
     assert a["agent"]["calls"] == a["agent"]["tokens"] == 0
 
 
+def test_online_all_libraries(client, monkeypatch):
+    monkeypatch.setattr(config, "online_for", lambda kb: kb in {"hr", "fixture", "enterprise"})
+    plan = {"tasks": ["婚假有多少天？", "ERR-3011 是什么意思？"], "clarify": False}
+    claims = [{"source": 1, "quote": "享受婚假 13 天", "answer": "享受婚假 13 天。"},
+              {"source": 2, "quote": "RS485 通信超时", "answer": "RS485 通信超时。"}]
+    calls = provider(monkeypatch, [plan, {"action": "answer", "missing": [], "query": ""},
+                                  {"claims": claims}, {"supported": True}])
+    a = ask(client, "".join(plan["tasks"]), "__all__")
+    assert a["status"] == "answered" and a["agent"]["mode"] == "deepseek", a
+    assert [c["kb_id"] for c in a["citations"]] == ["hr", "enterprise"]
+    assert len(calls) == 4
+
+
 def test_online_plan_and_review(client,monkeypatch):
     plan = {"tasks":["婚假有多少天？","研发岗位试用期工资是多少？"], "clarify":False}
     review = {"action":"answer","missing":[],"query":""}
