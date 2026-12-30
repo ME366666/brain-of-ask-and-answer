@@ -48,8 +48,6 @@ button.link:not(:disabled):hover { background:none; text-decoration:underline; t
   border-right:1px solid var(--line); flex:none; display:flex; flex-direction:column;
 }
 .brand { height:62px; justify-content:flex-start; gap:10px; padding:0 7px; font-weight:600; font-size:16px; flex:none }
-.brand-icon { width:26px; height:26px; background:var(--text); color:var(--page); border-radius:8px; display:grid; place-items:center }
-.brand-icon svg { stroke-width:2 }
 .collapse { margin-left:auto; margin-right:-4px; color:var(--muted) }
 .sidebar button:not(:disabled):hover { background-color:var(--selected) }
 .commands { margin:9px 0 3px }
@@ -151,6 +149,6 @@ time,.finder-list small { font-size:12px; color:var(--muted); margin-left:auto; 
 .mode-option small { display:block; font-weight:400 }
 .mode-option[aria-pressed=true] { background:var(--tint); color:var(--accent) }
 .mode-option:disabled { opacity:.65; cursor:not-allowed }
-.mode-label { border:1px solid var(--line); border-radius:6px; color:var(--secondary); font-size:11px; font-weight:400; padding:1px 6px }
 .mode-fallback { margin-top:8px }
-.turn h3 { flex-wrap:wrap }
+
+.brand-icon { width:29px; height:29px; flex:none }

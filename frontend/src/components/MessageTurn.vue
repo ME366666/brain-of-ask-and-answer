@@ -1,9 +1,8 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { Check, ChevronDown, ChevronRight, Copy, FileText, MessageSquarePlus, ThumbsDown, ThumbsUp, PencilLine } from 'lucide-vue-next'
-import PixelBot from './PixelBot.vue'
 
-const props=defineProps(['latest','turn', 'steps', 'labels', 'busy', 'currentMode'])
+const props=defineProps(['latest','turn', 'steps', 'busy', 'currentMode'])
 const emit = defineEmits(['edit','source','rate','offline'])
 const copyNotice = ref('')
 async function copy(text) {
@@ -39,11 +38,7 @@ function parts(result) {
 <template>
   <article class="turn">
     <div class="question">{{turn.question}}</div>
-    <h3><PixelBot />问答大脑
-      <small v-if="turn.result.agent?.outcome==='guide'">使用帮助</small>
-      <small v-else role="status" :class="{working:turn.progress}">{{turn.progress || (turn.result.agent?.outcome==='clarify' ? '需要澄清' : turn.result.agent?.outcome==='partial' ? '部分回答' : labels[turn.result.status])}}</small>
-      <span class="mode-label" v-if="turn.result.agent">{{ {deepseek:'DeepSeek', extract:'离线模式', qwen:'百炼'}[turn.result.agent.mode] }}</span>
-    </h3>
+    <small v-if="turn.progress" class="working" role="status">{{ turn.progress }}</small>
     <details class="agent-log" v-if="turn.result.agent || turn.live?.length" :open="!!turn.progress">
       <summary><ChevronRight :size="15" />智能体执行过程
         <small v-if="turn.result.agent">{{turn.result.rounds}} 轮检索 · {{turn.result.citations.length}} 处引用 · {{(turn.result.agent.elapsed_ms/1000).toFixed(2)}} 秒</small>

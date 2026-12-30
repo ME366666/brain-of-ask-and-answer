@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import {
-  BookOpen, ChevronDown, LogOut,
+  ChevronDown, LogOut,
   PanelLeft, Search, SquarePen, X
 } from 'lucide-vue-next'
 import { profile } from '../auth.js'
@@ -54,7 +54,7 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
   <button v-if="side" class="veil" aria-label="关闭会话列表" @click="emit('close')"></button>
   <aside class="sidebar" :class="{ visible: side }" aria-label="工作区">
     <div class="brand">
-      <span class="brand-icon"><BookOpen :size="17" /></span>问答大脑
+      <img class="brand-icon" src="/zhilan.svg" alt="" />知澜
       <button class="icon-btn collapse" title="收起侧栏" aria-label="收起侧栏" @click="emit('toggle')"><PanelLeft /></button>
     </div>
     <div class="commands">
@@ -76,7 +76,7 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
     <div class="identity">
       <button class="profile" :disabled="busy" @click="emit('admin')" title="设置" aria-label="设置">
         <span class="avatar">{{ profile?.username?.slice(0,1).toUpperCase() }}</span>
-        <span class="who"><b class="truncate">{{ profile?.username }}</b><small>{{ role }}</small></span>
+        <span class="who"><b class="truncate">{{ profile?.username }}</b><small>{{ role }}<template v-if="profile?.role !== 'demo'"> · {{ String(profile?.id || '').padStart(6, '0') }}</template></small></span>
       </button>
       <button class="icon-btn" aria-label="退出登录" title="退出登录" @click="emit('logout')"><LogOut /></button>
     </div>

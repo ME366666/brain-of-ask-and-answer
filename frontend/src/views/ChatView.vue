@@ -23,8 +23,6 @@ function printChat(){window.print()}
 function keys(e){if(e.key==='Escape') present.value=false}
 onMounted(()=>window.addEventListener('keydown',keys))
 onUnmounted(()=>window.removeEventListener('keydown',keys))
-const labels = {answered:'已回答', refused:'依据不足', timeout:'请求超时', interrupted:'已中断',
-  unavailable:'暂不可用', budget:'达到处理上限'}
 const props = defineProps({ active: Boolean })
 const emit = defineEmits(['admin', 'logout'])
 const checking = ref(true)
@@ -338,7 +336,7 @@ onUnmounted(() => {
         </div>
       </header>
       <section class="feed" v-show="rows.length" ref="feed" aria-label="对话记录">
-        <MessageTurn v-for="(turn,i) in rows" :key="i" :turn="turn" :steps="steps" :labels="labels"
+        <MessageTurn v-for="(turn,i) in rows" :key="i" :turn="turn" :steps="steps"
           @edit="edit" :latest="i===rows.length-1" @rate="rate" @source="source" :busy="busy" :current-mode="mode" @offline="chooseMode('extract')" />
       </section>
       <WelcomePanel :empty="!rows.length" :ready="ready" :samples="access?.examples || []" :busy="busy"

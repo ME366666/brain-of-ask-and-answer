@@ -1,11 +1,10 @@
 """US01 local account endpoints."""
 import secrets
-import uuid
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 from starlette.concurrency import run_in_threadpool
 from tortoise.exceptions import IntegrityError
 
@@ -30,6 +29,12 @@ class Profile(BaseModel):
     username: str
     role: str
 
+    @field_validator("id")
+    @classmethod
+    def public_id(cls, value):
+        # Keep the original key in JWTs, course tables and historical sessions.
+        return value.zfill(6) if config.COURSE and value.isdecimal() else value
+
 
 class Details(Profile):
     kb_ids: list[str]
@@ -45,13 +50,22 @@ class Token(BaseModel):
 @router.post("/register", status_code=201)
 async def register(body: Credentials) -> Profile:
     digest = await run_in_threadpool(hasher.hash, body.password.get_secret_value())
-    try:
-        async with in_transaction():
-            name = body.username.casefold()
-            uid = await course.register(name, digest) if config.COURSE else uuid.uuid4().hex
-            user = await accounts.Account.create(id=uid, username=name, password_hash=digest)
-    except IntegrityError:
-        raise HTTPException(409, "用户名已存在") from None
+    name = body.username.casefold()
+    for _ in range(10):
+        try:
+            async with in_transaction():
+                uid = (await course.register(name, digest) if config.COURSE
+                       else str(100000 + secrets.randbelow(900000)))
+                if len(uid) > 6:
+                    raise HTTPException(503, "六位账号编号已用尽")
+                user = await accounts.Account.create(id=uid, username=name, password_hash=digest)
+            break
+        except IntegrityError:
+            if config.COURSE or await accounts.Account.filter(username=name).exists():
+                raise HTTPException(409, "用户名已存在") from None
+            # A different registration claimed this number. Retry in a fresh transaction.
+    else:
+        raise HTTPException(503, "暂时无法分配账号编号，请重试")
     return Profile.model_validate(user, from_attributes=True)
 
 

@@ -2,11 +2,9 @@
 .feed { min-height:0; flex:1; overflow:auto; padding:20px 0 28px }
 .turn { margin-bottom:34px; overflow-wrap:anywhere }
 .turn:last-child { margin-bottom:0 }
-.question { width:fit-content; max-width:84%; margin-left:auto; padding:11px 17px; background:var(--hover); border-radius:19px; font-size:15px; line-height:1.7; white-space:pre-wrap }
-.turn h3 { margin:24px 0 8px; display:flex; align-items:center; gap:7px; font-weight:600; font-size:14px }
-.turn .mascot { width:38px; margin:0 0 0 -5px }
+.question { margin-bottom:22px; width:fit-content; max-width:84%; margin-left:auto; padding:11px 17px; background:var(--hover); border-radius:19px; font-size:15px; line-height:1.7; white-space:pre-wrap }
 .turn small { font-size:12px; color:var(--muted); font-weight:400 }
-.working { animation:pulse 1.4s ease-in-out infinite }
+.working { display:block; margin-bottom:8px; animation:pulse 1.4s ease-in-out infinite }
 @keyframes pulse { 50% { opacity:.55 } }
 .answer,blockquote { white-space:pre-wrap; line-height:1.85; font-size:15px }
 .answer { margin:12px 0 16px }
