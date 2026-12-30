@@ -1,10 +1,12 @@
 <script setup>
+import KnowledgeReader from './KnowledgeReader.vue'
 import QualityPanel from './QualityPanel.vue'
 import { ref, onMounted, onUnmounted } from 'vue'
 import { FileText, Upload } from 'lucide-vue-next'
 import { get, remove, uploadDocument } from '../api.js'
 import AdminDialog from './AdminDialog.vue'
 
+const reading = ref(null)
 const props = defineProps({ library: Object, created: Boolean })
 const emit = defineEmits(['close'])
 const items = ref([]), total = ref(0), page = ref(1)
@@ -101,6 +103,7 @@ function discard(item) {
             <template v-if="item.error_code"> · {{ reasons[item.error_code] || item.error_code }}</template>
           </small>
         </div>
+        <button v-if="item.status === 'ready'" class="link read-doc" @click="reading = item.id">查看全文</button>
         <button v-if="!processing(item)" class="link" :disabled="busy" @click="discard(item)">移除</button>
       </div>
     </div>
@@ -114,4 +117,5 @@ function discard(item) {
       <button class="ghost" @click="emit('close')">{{ created && !items.length ? '稍后上传' : '完成' }}</button>
     </div>
   </AdminDialog>
+  <KnowledgeReader v-if="reading" :library="library" :initial-id="reading" @close="reading = null" />
 </template>

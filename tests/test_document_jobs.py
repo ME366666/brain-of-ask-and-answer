@@ -95,3 +95,52 @@ def test_invalid_upload_has_no_job(client, upload_target):
     assert send(client, url, auth, name="a.exe").status_code == 415
     assert send(client, url, auth, content="").status_code == 422
     assert client.get(url, headers=auth).json()["total"] == 0
+
+
+def test_admin_document_reader(client, upload_target):
+    url, auth, set_role = upload_target
+    sample = "开头。" + "培训安排。" * 160 + "登录密码：secret123\n正文末尾。"
+    result = send(client, url, auth, "完整文档.txt", sample)
+    assert result.status_code == 202
+    item, = client.get(url, headers=auth).json()["items"]
+    assert item["chunk_count"] > 1
+    key = item["id"]
+    path = f"{url}/{key}/content"
+    reply = client.get(path, headers=auth)
+    assert reply.status_code == 200 and reply.headers["cache-control"] == "no-store"
+    doc = reply.json()
+    assert doc["name"] == "完整文档.txt" and doc["source"] == "chunks" and doc["id"] == key
+    assert doc["text"].startswith("开头。") and doc["text"].endswith("正文末尾。")
+    assert doc["text"].count("培训安排。") == 160
+    assert "secret123" not in doc["text"] and "[已隐藏]" in doc["text"]
+    assert client.get(path).status_code in (401, 403)
+    assert client.get(f"/api/knowledge-bases/hr/documents/{key}/content", headers=auth).status_code == 404
+    client.portal.call(set_role, "employee")
+    assert client.get(path, headers=auth).status_code == 403
+    client.portal.call(set_role, "admin")
+    assert client.delete(f"{url}/{key}", headers=auth).status_code == 204
+    assert client.get(path, headers=auth).status_code == 404
+
+
+def test_course_read_prefers_parsed_text_and_skips_duplicate_parents(client, monkeypatch):
+    from backend.app.services import course_search
+    parsed = {"name": "制度", "parsed_text": "原文\n登录密码：pass1234"}
+    parts = [{"chunk_type": kind, "content": content} for kind, content in
+             [("父块", "全文"), ("子块", "开头"), ("子块", "结尾")]]
+
+    async def select(sql, *args):
+        assert args in [("207", "129"), ("207", "129", "207", "129")]
+        if "parsed_text" in sql:
+            return [parsed]
+        assert "ORDER BY c.chunk_index,c.id" in sql
+        return parts
+
+    monkeypatch.setattr(course_search, "rows", select)
+    monkeypatch.setattr(config, "COURSE", True)
+    fetch = client.portal.call
+    result = fetch(library.document_content, "demo", "207", "129")
+    assert result["source"] == "parsed" and result["text"] == "原文\n登录密码：[已隐藏]"
+    parsed["parsed_text"] = None
+    assert fetch(library.document_content, "demo", "207", "129")["text"] == "开头\n\n结尾"
+    assert fetch(course_search.document_text, "other", "207", "129") is None
+    assert fetch(course_search.document_text, "demo", "207", "129x") is None

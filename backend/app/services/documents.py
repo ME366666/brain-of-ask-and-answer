@@ -31,6 +31,11 @@ class Block:
     section: str = ""
 
 
+def mask_passwords(text: str) -> str:
+    return re.sub(r"((?:默认|初始|登录)密码[为是：:\s]*)([A-Za-z0-9@#$_!%&.*/+-]{4,})",
+                  r"\1[已隐藏]", text)
+
+
 def clean(text: str) -> str:
     text = unicodedata.normalize("NFC", text)
     text = re.sub(r"[\x00-\x08\x0b-\x1f\u200b\ufeff]", "", text)
@@ -199,10 +204,7 @@ def parse_document(filename: str, data: bytes, *, tenant_id: str, kb_id: str,
         warnings, result = [], []
         total = 0
         for block in blocks(ext, data, warnings):
-            # Mask literal passwords before constructing searchable content, logs or citations.
-            safe = re.sub(r"((?:默认|初始|登录)密码[为是：:\s]*)([A-Za-z0-9@#$_!%&.*/+-]{4,})",
-                          r"\1[已隐藏]", block.text)
-            block = Block(safe, block.location, block.section)
+            block = Block(mask_passwords(block.text), block.location, block.section)
             total += len(block.text)
             if total > MAX_TEXT:
                 raise DocumentError("too_much_text")

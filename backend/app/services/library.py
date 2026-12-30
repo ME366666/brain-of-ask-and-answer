@@ -13,7 +13,7 @@ from ..ai import local
 from ..accounts import Account
 from ..models.document import Document, DocumentJob
 from ..schemas import Chunk, SearchIn
-from .documents import DocumentError, FORMATS, clean, MAX_BYTES, parse_document
+from .documents import DocumentError, FORMATS, clean, MAX_BYTES, mask_passwords, parse_document
 from .knowledge_bases import ensure_active
 
 
@@ -44,14 +44,32 @@ def job_info(job):
 async def inventory(tenant, kb):
     pending = await DocumentJob.filter(tenant=tenant, kb_id=kb).order_by("-created")
     result = {}
-    for c in await rows(tenant, kb):
-        item = result.setdefault(c.doc_id, dict(id=c.doc_id, name=c.title, status="ready",
-                                               chunk_count=0, error_code=None))
-        item["chunk_count"] += 1
+    if config.COURSE:
+        for doc in await course_search.document_index(tenant, kb):
+            key = str(doc["id"])
+            result[key] = dict(id=key, name=doc["name"], status="ready",
+                               chunk_count=doc["chunk_count"], error_code=None)
+    else:
+        for c in await rows(tenant, kb):
+            item = result.setdefault(c.doc_id, dict(id=c.doc_id, name=c.title, status="ready",
+                                                   chunk_count=0, error_code=None))
+            item["chunk_count"] += 1
     recent = await scope(tenant, kb).filter(removed=False).order_by("-created").values_list("doc_id", flat=True)
     uploaded = [result.pop(key) for key in recent if key in result]
     return ([job_info(j) for j in pending if j.doc_id not in result]
             + uploaded + sorted(result.values(), key=lambda item: item["id"]))
+
+
+async def document_content(tenant, kb, key):
+    if config.COURSE:
+        content = await course_search.document_text(tenant, kb, key)
+    else:
+        parts = [c for c in await rows(tenant, kb) if c.doc_id == key]
+        content = (parts[0].title, "chunks", "\n\n".join(c.text for c in parts)) if parts else None
+    if not content:
+        raise HTTPException(404, "文档已移除或暂无可阅读的正文")
+    title, source, text = content
+    return dict(id=key, name=title, source=source, text=mask_passwords(text))
 
 
 async def upload(actor, kb, file, tasks=None):
