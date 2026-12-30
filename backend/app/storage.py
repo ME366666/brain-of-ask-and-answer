@@ -40,7 +40,7 @@ def combined_id(actor):
 
 
 def scope_ids(actor):
-    return [*actor.kb_ids, combined_id(actor)] if actor.kb_ids and config.AGENTIC else actor.kb_ids
+    return [*actor.kb_ids, combined_id(actor)] if actor.kb_ids else actor.kb_ids
 
 
 def owned(actor: Identity):
@@ -95,8 +95,10 @@ async def prepare(actor: Identity, ask: Ask):
     scopes = ()
     stored_id = ask.kb_id
     if ask.kb_id == config.ALL_KB:
-        if not config.AGENTIC or not actor.kb_ids or config.DASH_ON:
-            raise HTTPException(403, "当前没有可用的跨库检索范围")
+        if not actor.kb_ids:
+            raise HTTPException(403, "请联系管理员开通问答权限")
+        if config.DASH_ON and not all(config.online_for(k) for k in actor.kb_ids):
+            raise HTTPException(409, "部分资料仅允许本地处理，请联系管理员启用本地检索。")
         scopes = tuple(sorted(set(actor.kb_ids)))
         stored_id = combined_id(actor)
     else:

@@ -21,6 +21,9 @@ with tempfile.TemporaryDirectory() as temp, TestClient(app) as client:
     async def make_admin(uid):
         await Account.filter(id=uid).update(role="admin")
 
+    async def make_employee(uid):
+        await Account.filter(id=uid).update(role="employee")
+
     async def grant(uid):
         await Membership.create(account_id=uid, tenant="demo", kb_id="hr", permission="manage")
 
@@ -29,6 +32,12 @@ with tempfile.TemporaryDirectory() as temp, TestClient(app) as client:
 
     for line in sys.stdin:
         req = json.loads(line)
+        if req["url"] == "fixture-online-scope":
+            # Test an all-online policy only after replacing the provider with the local stub.
+            assert config.API_KEY == "mock"
+            config.online_for = lambda kb: True
+            print(json.dumps(dict(id=req["id"], status=204, body="")), flush=True)
+            continue
         if req["url"] == "fixture-model":
             # All provider calls fail locally. Exercise the actual failure and recovery UI.
             from backend.app import deepseek
@@ -39,7 +48,8 @@ with tempfile.TemporaryDirectory() as temp, TestClient(app) as client:
             config.API_KEY = "mock"
             print(json.dumps(dict(id=req["id"], status=204, body="")), flush=True)
             continue
-        fixtures = {"fixture-grant": grant, "fixture-revoke": revoke, "fixture-admin": make_admin}
+        fixtures = {"fixture-grant": grant, "fixture-revoke": revoke, "fixture-admin": make_admin,
+                    "fixture-employee": make_employee}
         if req["url"] in fixtures:
             client.portal.call(fixtures[req["url"]], req["uid"])
             print(json.dumps(dict(id=req["id"], status=204, body="")), flush=True)

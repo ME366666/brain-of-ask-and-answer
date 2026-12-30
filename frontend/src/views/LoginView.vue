@@ -47,7 +47,7 @@ function demo() {
     <form class="card" @submit.prevent="submit">
       <PixelBot />
       <h1>欢迎回来</h1>
-      <p class="lead">登录问答大脑，继续你的知识库会话。</p>
+      <p class="lead">登录问答大脑，继续你的会话。</p>
       <label>用户名
         <input v-model="username" autocomplete="username" maxlength="64" placeholder="请输入用户名" />
       </label>

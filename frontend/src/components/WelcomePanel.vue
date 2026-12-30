@@ -4,7 +4,7 @@ import { ArrowUpRight, BriefcaseBusiness, CalendarDays, ClipboardList, Clock3, F
   RefreshCw, ShieldCheck, Wrench, Radio } from 'lucide-vue-next'
 import PixelBot from './PixelBot.vue'
 
-const props = defineProps(['kb','ready','samples','busy','empty'])
+const props = defineProps(['ready','samples','busy','empty'])
 const emit = defineEmits(['ask','refresh'])
 const offset = ref(0)
 const visible = computed(() => {
@@ -21,16 +21,16 @@ function symbol(q) {
   if (q.includes('假')) return CalendarDays
   return FileText
 }
-watch(() => props.kb, () => { offset.value = 0 })
+watch(() => props.samples, () => { offset.value = 0 })
 </script>
 
 <template>
   <div :class="empty ? 'welcome' : 'dock'">
     <div v-if="empty" class="hello">
       <PixelBot />
-      <h1>{{ ready ? '今天想了解什么？' : '还没有可用的知识库' }}</h1>
+      <h1>{{ ready ? '今天想了解什么？' : '暂未开通问答权限' }}</h1>
       <template v-if="!ready">
-        <p>请在「账号与授权」查看账号 ID，联系管理员获取访问权限。</p>
+        <p>请联系管理员开通权限。你可以在「设置」中复制账号 ID。</p>
         <button class="link" @click="emit('refresh')"><RefreshCw :size="15"/>刷新权限</button>
       </template>
     </div>

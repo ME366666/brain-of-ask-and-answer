@@ -1,6 +1,6 @@
 from functools import partial
 
-from backend.app.accounts import Account
+from backend.app.accounts import Account, Membership
 
 
 def test_memberships(client):
@@ -25,9 +25,19 @@ def test_memberships(client):
     assert client.put(path + uid, headers=reader, json=read).status_code == 403
     assert client.put(path + oid, headers=admin, json=read).status_code == 404
     assert client.put(base + "/sandbox/members/" + uid, headers=admin, json=read).status_code == 404
-    assert client.put(path + mid, headers=admin, json={"permission": "manage"}).status_code == 200
+    assert client.put(path + mid, headers=admin, json={"permission": "manage"}).status_code == 422
+
+    # Old management grants retain read access but cannot substitute for the admin role.
+    async def legacy_grant():
+        await Membership.create(account_id=mid, tenant="demo", kb_id="hr", permission="manage")
+
+    client.portal.call(legacy_grant)
+    assert client.get("/api/chat/access", headers=manager).json()["ready"]
+    assert client.get(base + "/hr/documents", headers=manager).status_code == 403
+    assert client.post(base + "/hr/documents", headers=manager, files={"file": ("doc.txt", b"test")}).status_code == 403
+    assert client.put(path + uid, headers=manager, json=read).status_code == 403
     for _ in range(2):
-        assert client.put(path + uid, headers=manager, json=read).status_code == 200
+        assert client.put(path + uid, headers=admin, json=read).status_code == 200
     assert client.get("/api/auth/me", headers=reader).json()["kb_ids"] == ["hr"]
     assert client.get(base, headers=reader).json()[0]["id"] == "hr"
     assert client.delete(path + mid, headers=reader).status_code == 403
@@ -37,7 +47,8 @@ def test_memberships(client):
     cite = "/api/citations/" + result["request_id"] + "/1"
     for url in (history, cite):
         assert client.get(url, headers=reader).status_code == 200
-    assert client.delete(path + uid, headers=manager).status_code == 204
+    assert client.delete(path + uid, headers=manager).status_code == 403
+    assert client.delete(path + uid, headers=admin).status_code == 204
     assert client.get(base, headers=reader).json() == []
     for url in (history, cite):
         assert client.get(url, headers=reader).status_code == 404

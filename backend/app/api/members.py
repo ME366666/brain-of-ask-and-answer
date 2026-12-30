@@ -4,8 +4,8 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from tortoise.transactions import in_transaction
 
-from ..accounts import Account, Membership, resolve
-from ..identity import security
+from ..accounts import Account, Membership
+from .users import admin
 from ..schemas import DTO
 from ..services.knowledge_bases import BUILTINS, active, ensure_grantable
 
@@ -17,14 +17,9 @@ class Grant(DTO):
     permission: Literal["read", "manage"]
 
 
-async def manager(kb_id: str, auth=Depends(security)):
-    actor = (await resolve(auth)).account
+async def manager(kb_id: str, actor=Depends(admin)):
     if kb_id not in BUILTINS.get(actor.tenant, set()) and not await active(actor.tenant).filter(id=kb_id).exists():
         raise HTTPException(404, "知识库不存在")
-    if actor.role != "admin" and not await Membership.filter(
-        account_id=actor.id, tenant=actor.tenant, kb_id=kb_id, permission="manage"
-    ).exists():
-        raise HTTPException(403, "需要知识库管理权限")
     return actor
 
 
@@ -40,6 +35,8 @@ async def grant(kb_id: str, user_id: str, body: Grant, actor=Depends(manager)):
     async with in_transaction():
         await ensure_grantable(actor.tenant, kb_id)
         user = await target(actor, user_id)
+        if body.permission == "manage" and user.role != "admin":
+            raise HTTPException(422, "员工只能授予问答权限")
         await Membership.update_or_create(account_id=user.id, tenant=actor.tenant, kb_id=kb_id,
                                           defaults={"permission": body.permission})
     return {"user_id": user_id, "kb_id": kb_id, "permission": body.permission}

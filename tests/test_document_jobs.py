@@ -69,9 +69,8 @@ def test_failed_jobs_never_publish(client, upload_target, monkeypatch, failure):
             raise RuntimeError("private detail")
         monkeypatch.setattr(library, "index_chunks", error)
     if failure == "access_revoked":
-        from backend.app.accounts import Membership
         async def revoke():
-            await Membership.filter(kb_id=url.split("/")[3]).delete()
+            # The creator still has its original membership after demotion.
             await set_role("employee")
         def finish(*args):
             client.portal.call(revoke)

@@ -5,9 +5,9 @@ import { put, remove } from '../api.js'
 
 const props = defineProps({ library: Object, user: Object, libraries: Array, users: Array, me: Object })
 const emit = defineEmits(['close', 'changed'])
-const selected = ref(''), manualId = ref(''), permission = ref('read')
+const selected = ref(''), manualId = ref('')
 const busy = ref(false), error = ref('')
-const manual = computed(() => props.me.role !== 'admin' || selected.value === 'manual')
+const manual = computed(() => selected.value === 'manual')
 const chosen = computed(() => manual.value ? manualId.value.trim() : selected.value)
 const libraryId = computed(() => props.library?.id || chosen.value)
 const accountId = computed(() => props.user?.id || chosen.value)
@@ -27,11 +27,11 @@ async function change(revoke = false) {
   busy.value = true
   try {
     if (revoke) await remove(path)
-    else await put(path, { permission: permission.value })
+    else await put(path, { permission: 'read' })
     emit('changed', revoke ? '已撤销 ' + name + ' 对「' + kb + '」的权限' :
-      '已允许 ' + name + (permission.value === 'read' ? ' 在「' + kb + '」中提问' : ' 管理「' + kb + '」'))
+      '已允许 ' + name + ' 查询「' + kb + '」中的资料')
   } catch (e) {
-    error.value = e.status === 403 ? '需要管理员或该知识库的管理权限' :
+    error.value = e.status === 403 ? '仅管理员可以分配权限' :
       e.status === 404 ? '账号或知识库不存在，请核对后重试' : e.message
   } finally {
     busy.value = false
@@ -44,7 +44,7 @@ async function change(revoke = false) {
     <p class="tip" v-if="library">选择谁可以使用「<strong>{{ library.name }}</strong>」。上传资料无需给自己授权。</p>
     <p class="tip" v-else>选择要开放给 <strong>{{ user.username }}</strong> 的知识库。</p>
     <form @submit.prevent="change()">
-      <label v-if="me.role === 'admin'">{{ library ? '成员' : '知识库' }}
+      <label>{{ library ? '成员' : '知识库' }}
         <select v-model="selected" :disabled="busy" autofocus @change="error = ''">
           <option disabled value="">{{ library ? '请选择成员' : '请选择知识库' }}</option>
           <template v-if="library">
@@ -60,13 +60,7 @@ async function change(revoke = false) {
         <input v-model.trim="manualId" :disabled="busy" :placeholder="library ? '请对方在「我的账号」中复制 ID' : '请输入知识库编号'"
                :maxlength="library ? 32 : 80" required />
       </label>
-      <label>允许的操作
-        <select v-model="permission" :disabled="busy">
-          <option value="read">可提问</option>
-          <option value="manage">可管理</option>
-        </select>
-      </label>
-      <p class="tip">{{ permission === 'read' ? '可以向知识库提问并查看回答中的引用。' : '可以提问、上传或移除文档，也可以设置其他成员的权限。' }}</p>
+      <p class="tip">授权后，问答会自动检索这些资料。仅管理员可以管理文档和成员权限。</p>
       <p v-if="error" role="alert">{{ error }}</p>
       <div class="admin-actions">
         <button type="button" class="link danger" :disabled="busy || !chosen" @click="change(true)">撤销权限</button>

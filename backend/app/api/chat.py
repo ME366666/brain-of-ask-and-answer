@@ -21,6 +21,34 @@ from ..services.observability import Run
 router = APIRouter()
 
 
+class ChatAccess(DTO):
+    ready: bool
+    local_only: bool
+    examples: list[str]
+
+
+@router.get("/api/chat/access")
+async def chat_access(actor: Identity = Depends(current)) -> ChatAccess:
+    """The chat screen does not need a catalog of individual libraries."""
+    ids = set(actor.kb_ids)
+    hr = bool(ids & {"hr", "207"})
+    enterprise = config.ENTERPRISE_ID in ids
+    examples = []
+    if hr and enterprise:
+        examples = ["年假提前几天申请？ERR-3011 如何处理？", "NET 慢闪是什么意思？", "请两天假需要谁审批？",
+                    "漏打卡怎么补卡？", "普通员工去北京出差住宿上限是多少？", "研发岗位试用期工资是多少？"]
+    elif hr:
+        examples = ["年休假需要提前几天申请？", "请两天假需要谁审批？", "漏打卡怎么补卡？", "研发岗位试用期工资是多少？"]
+        if config.AGENTIC:
+            examples.extend(["婚假有多少天？研发岗位试用期工资是多少？", "病假需要哪些材料？申请病假要提前几天？"])
+    elif enterprise:
+        examples = ["ERR-3011 的触发条件是什么？", "NET 慢闪是什么意思？",
+                    "普通员工去北京出差住宿上限是多少？", "ERR-5021 怎么处理？整机质保多久？"]
+    elif "fixture" in ids:
+        examples = ["试用期员工如何申请年假？", "年休假要提前几天申请？"]
+    return ChatAccess(ready=bool(ids), local_only=any(not config.online_for(k) for k in ids), examples=examples)
+
+
 class Rating(DTO):
     rating: Literal["up", "down"]
     comment: str = Field(default="", max_length=500)

@@ -17,13 +17,16 @@ const labels = {answered:'已回答', refused:'依据不足', timeout:'请求超
 const props = defineProps({ active: Boolean })
 const emit = defineEmits(['admin', 'logout'])
 const checking = ref(true)
-const bases = ref([]), kb = ref(''), history = ref([]), sid = ref(null)
+const access = ref(null), history = ref([]), sid = ref(null)
+const ALL = '__all__'
+const current = computed(() => history.value.find(s => s.id === sid.value))
+const legacy = computed(() => !!current.value && current.value.kb_id !== ALL)
 const input = ref(''), rows = ref([]), busy = ref(false), error = ref('')
 const feed = ref(), side = ref(false), health = ref(null)
 
 const collapsed = ref(localStorage.getItem('qa.collapsed') === 'yes')
 const composer = ref()
-const currentTitle = computed(() => history.value.find(s=>s.id===sid.value)?.title || rows.value[0]?.question || '新会话')
+const currentTitle = computed(() => current.value?.title || rows.value[0]?.question || '新会话')
 
 function toggleSide() {
   if (window.matchMedia('(max-width: 720px)').matches) {
@@ -33,21 +36,14 @@ function toggleSide() {
   collapsed.value = !collapsed.value
   localStorage.setItem('qa.collapsed', collapsed.value ? 'yes' : 'no')
 }
-function selectBase(id) {
-  if (busy.value) return
-  side.value = false
-  if (id === kb.value) return
-  kb.value = id
-  reset()
-}
 const preferenceKey = computed(() => profile.value?.id == null ? '' :
   'qa.mode.' + JSON.stringify([profile.value.tenant_id,profile.value.id,profile.value.username]))
 const preference = ref('deepseek')
 watch(preferenceKey, key => {
   preference.value = key && localStorage.getItem(key) === 'extract' ? 'extract' : 'deepseek'
 }, { immediate: true })
-const restricted = computed(() => bases.value.find(b => b.id === kb.value)?.local_only === true)
-const canUseDeepSeek = computed(() => !!health.value?.deepseek_available && !restricted.value)
+const ready = computed(() => !!access.value?.ready)
+const canUseDeepSeek = computed(() => ready.value && !!health.value?.deepseek_available && !access.value.local_only)
 const mode = computed(() => health.value?.generation === 'qwen' ? 'qwen'
   : canUseDeepSeek.value ? preference.value : 'extract')
 function chooseMode(value) {
@@ -57,23 +53,6 @@ function chooseMode(value) {
   error.value = ''
   nextTick(() => composer.value?.focus())
 }
-const ready = computed(() => bases.value.length > 0)
-const ALL = '__all__'
-const samples = computed(() => {
-  const ids = kb.value === ALL ? bases.value.map(b => b.id) : [kb.value]
-  const hr = ids.some(id => ['hr','207'].includes(id))
-  const enterprise = bases.value.some(b => ids.includes(b.id) && (b.id === 'enterprise' || b.name === '企业实训资料'))
-  if (hr && enterprise) return [
-    '年假提前几天申请？ERR-3011 如何处理？', 'NET 慢闪是什么意思？', '请两天假需要谁审批？',
-    '漏打卡怎么补卡？', '普通员工去北京出差住宿上限是多少？', '研发岗位试用期工资是多少？'
-  ]
-  return hr ? [
-  '年休假需要提前几天申请？','请两天假需要谁审批？','漏打卡怎么补卡？','研发岗位试用期工资是多少？', ...(health.value?.agentic ? ['婚假有多少天？研发岗位试用期工资是多少？','病假需要哪些材料？申请病假要提前几天？'] : [])
-] : enterprise ? [
-  'ERR-3011 的触发条件是什么？','NET 慢闪是什么意思？',
-  '普通员工去北京出差住宿上限是多少？','ERR-5021 怎么处理？整机质保多久？'
-] : ids.includes('fixture') ? ['试用期员工如何申请年假？','年休假要提前几天申请？'] : []
-})
 const usage = ref(null)
 const stats = ref()
 async function showUsage() {
@@ -97,7 +76,7 @@ async function refresh() { history.value = await allSessions() }
 // Only remember identifiers. Recheck access before reading anything back.
 let firstLoad = true, sourceVersion = 0
 function remember() {
-  sessionStorage.setItem('qa.current', JSON.stringify({user:profile.value?.id, kb:kb.value, sid:sid.value}))
+  sessionStorage.setItem('qa.current', JSON.stringify({user:profile.value?.id, sid:sid.value}))
 }
 function savedView() {
   try { return JSON.parse(sessionStorage.getItem('qa.current')) } catch { return null }
@@ -142,7 +121,7 @@ async function confirmDelete() {
   } catch (e) {
     if (e.status === 401 || e.name === 'AbortError') return
     if (e.status === 404) await loadAccess()
-    if (e.status !== 404 || !bases.value.length || history.value.some(s => s.id === id)) {
+    if (e.status !== 404 || !ready.value || history.value.some(s => s.id === id)) {
       deleteError.value = '删除失败，' + (e.status === 405 ? '请重启后端服务后重试。' : '请稍后重试。')
       return
     }
@@ -164,20 +143,22 @@ async function open(item) {
       turns.push(...block)
       if (block.length < 50) break
     }
-    kb.value = item.kb_id; sid.value = item.id; rows.value = turns; remember(); scroll()
+    sid.value = item.id; rows.value = turns; remember(); scroll()
   } catch(e) { await handleError(e) } finally { busy.value=false }
 }
 async function submit(q) {
   if (busy.value) return
-  if (!ready.value) { error.value = '当前账号还没有可用知识库，请让管理员在「账号与授权」里授予'; return }
+  if (!ready.value) { error.value = '请联系管理员开通问答权限'; return }
   const question = q.trim()
   if (!question) { error.value = '请填写问题后再发送'; return }
+  // A historical single-library session cannot accept an all-access turn.
+  if (legacy.value) { resetView(); remember() }
   error.value=''; busy.value=true; input.value=''
   rows.value.push({question, result:{answer:'', citations:[]}, progress:'正在提交'})
   const turn=rows.value.at(-1)
   scroll()
   try {
-    await ask({kb_id:kb.value, question, session_id:sid.value, mode:mode.value==='qwen' ? undefined : mode.value}, (kind, payload) => {
+    await ask({kb_id:ALL, question, session_id:sid.value, mode:mode.value==='qwen' ? undefined : mode.value}, (kind, payload) => {
       if (rows.value.at(-1) !== turn) return
       if (kind==='progress') {
         if (payload.detail) (turn.live ??= []).push(payload)
@@ -219,7 +200,7 @@ async function source(turn,index,locate=false) {
   error.value=''
   try {
     const data=await get('citations/'+turn.result.request_id+'/'+(index+1)+(locate?'?context=true':''))
-    if (version!==sourceVersion || !props.active || data.kb_id!==turn.result.citations[index]?.kb_id || !bases.value.some(b=>b.id===data.kb_id)) return
+    if (version!==sourceVersion || !props.active || data.kb_id!==turn.result.citations[index]?.kb_id) return
     turn.source=data
     turn.show=index
     if (locate) {
@@ -243,37 +224,29 @@ async function loadAccess(restore=false) {
   const version = ++revision
   const previousId = sid.value
   try {
-    const [info, allowed, sessions] = await Promise.all([
-      get('health'), get('knowledge-bases'), allSessions()
+    const [info, scope, sessions] = await Promise.all([
+      get('health'), get('chat/access'), allSessions()
     ])
     if (version !== revision) return
     health.value = info
-    if (info.agentic && info.generation !== 'qwen' && allowed.length) {
-      allowed.unshift({ id: ALL, name: '全部知识库（智能检索）', local_only: allowed.some(b => b.local_only) })
-    }
-    bases.value = allowed
-    history.value = sessions.filter(s => allowed.some(b => b.id === s.kb_id))
-    if (!allowed.some(b => b.id === kb.value)) {
-      resetView()
-      kb.value = allowed[0]?.id || ''
-    } else if (previousId && previousId === sid.value && !history.value.some(s => s.id === previousId)) {
-      resetView()
-    }
+    access.value = scope
+    // The server only lists sessions still accessible to this account.
+    history.value = scope.ready ? sessions : []
+    if (!scope.ready || (previousId && previousId === sid.value && !current.value)) resetView()
     error.value = ''
-    const saved = savedView()
     if (firstLoad || restore) {
       firstLoad = false
-      if (saved && saved.user === profile.value?.id && allowed.some(b=>b.id===saved.kb)) {
-        kb.value = saved.kb
-        const item = history.value.find(s=>s.id===saved.sid && s.kb_id===saved.kb)
+      const saved = savedView()
+      if (saved?.sid && saved.user === profile.value?.id) {
+        const item = history.value.find(s => s.id === saved.sid)
         if (item) await open(item)
-        else if (saved.sid) resetView()
+        else resetView()
       }
     }
     if (version===revision) remember()
   } catch (e) {
     if (version !== revision || e.name === 'AbortError' || e.status === 401) return
-    bases.value = []; history.value = []; kb.value = ''
+    access.value = null; history.value = []
     resetView()
     error.value = '无法刷新授权，请检查连接后重试'
   } finally {
@@ -302,11 +275,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <p v-if="active && checking" class="loading" role="status">正在核对知识库权限…</p>
+  <p v-if="active && checking" class="loading" role="status">正在加载会话…</p>
   <div class="shell" :class="{ collapsed }" v-else-if="active">
-    <WorkspaceSide :bases="bases" :kb="kb" :history="history" :sid="sid" :side="side" :busy="busy"
-      @reset="kb=bases[0]?.id || ''; reset()" @select="selectBase" @toggle="toggleSide" @close="side=false" @open="open" @delete="requestDelete"
-      @logout="emit('logout')" @admin="emit('admin',kb)"/>
+    <WorkspaceSide :history="history" :sid="sid" :side="side" :busy="busy"
+      @reset="reset" @toggle="toggleSide" @close="side=false" @open="open" @delete="requestDelete"
+      @logout="emit('logout')" @admin="emit('admin')"/>
     <dialog ref="deleteDialog" class="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-details"
             @cancel.prevent="cancelDelete" @click.self="cancelDelete">
       <div class="dialog-body">
@@ -332,7 +305,7 @@ onUnmounted(() => {
           <p v-else>正在统计…</p>
         </div>
       </dialog>
-      <PassageDialog ref="dialog" :key="kb" />
+      <PassageDialog ref="dialog" :key="sid" />
       <header class="topbar">
         <button class="icon-btn menu" @click="toggleSide" aria-label="打开会话列表" title="展开侧栏"><PanelLeft /></button>
         <strong class="truncate">{{ currentTitle }}</strong>
@@ -341,18 +314,19 @@ onUnmounted(() => {
             <ChartNoAxesColumn :size="17" /><span>用量</span>
           </button>
           <ThemeToggle />
-          <button class="icon-btn act" title="账号与授权" aria-label="账号与授权" :disabled="busy" @click="emit('admin',kb)"><Settings2 /></button>
+          <button class="icon-btn act" title="设置" aria-label="设置" :disabled="busy" @click="emit('admin')"><Settings2 /></button>
         </div>
       </header>
       <section class="feed" v-show="rows.length" ref="feed" aria-label="对话记录">
-        <MessageTurn :bases="bases" v-for="(turn,i) in rows" :key="i" :turn="turn" :steps="steps" :labels="labels"
+        <MessageTurn v-for="(turn,i) in rows" :key="i" :turn="turn" :steps="steps" :labels="labels"
           @rate="rate" @source="source" :busy="busy" :current-mode="mode" @offline="chooseMode('extract')" />
       </section>
-      <WelcomePanel :empty="!rows.length" :kb="kb" :ready="ready" :samples="samples" :busy="busy"
+      <WelcomePanel :empty="!rows.length" :ready="ready" :samples="access?.examples || []" :busy="busy"
         @ask="submit" @refresh="loadAccess()">
-        <QueryComposer ref="composer" v-model="input" :bases="bases" :kb="kb" :busy="busy" :health="health"
+        <p v-if="legacy" class="hint" role="status">这是旧版会话。发送问题会自动新建会话，原记录仍可查看。</p>
+        <QueryComposer ref="composer" v-model="input" :ready="ready" :busy="busy" :health="health"
           :mode="mode" :online="canUseDeepSeek" @mode="chooseMode"
-          :error="error" @select="selectBase" @send="submit" @dismiss="error=''" />
+          :error="error" @send="submit" @dismiss="error=''" />
       </WelcomePanel>
     </main>
   </div>

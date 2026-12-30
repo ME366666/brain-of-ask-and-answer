@@ -29,8 +29,7 @@
   .prompt { padding:14px 11px 10px; border-radius:19px }
   .prompt textarea { font-size:16px }
   .prompt-tools { gap:3px }
-  .model-btn,.scope { padding-inline:6px; gap:4px; font-size:12px }
-  .scope { max-width:48% }
+  .model-btn { padding-inline:6px; gap:4px; font-size:12px }
   .model-btn svg:first-child,.cite small { display:none }
   .admin .row { grid-template-columns:1fr; gap:12px }
   .gate-header { padding:0 12px }

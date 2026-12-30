@@ -4,37 +4,46 @@ import ThemeToggle from '../components/ThemeToggle.vue'
 import DocumentManager from '../components/DocumentManager.vue'
 import KnowledgeBaseManager from '../components/KnowledgeBaseManager.vue'
 import MemberAccessDialog from '../components/MemberAccessDialog.vue'
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { get, patch } from '../api.js'
 import { token, profile, DEMO } from '../auth.js'
 
-const props = defineProps({initialKb:String})
 const me = ref(null)
 const demo = token.value === DEMO.username
-const bases = ref([]), libraries = ref([]), documents = ref(null), access = ref(null)
+const isAdmin = computed(() => !demo && me.value?.role === 'admin')
+const libraries = ref([]), documents = ref(null), access = ref(null)
 const permissionNotice = ref('')
 const notice = ref(''), error = ref(''), busy = ref(false)
 
+function clearManagement() {
+  libraries.value = []
+  members.value = []
+  access.value = documents.value = null
+  permissionNotice.value = roleNotice.value = ''
+}
+
+let revision = 0
 async function load() {
+  const version = ++revision
   try {
-    // 每次进页面重新取一次，撤权或换角色后立刻能看到当前授权库。
-    const current = token.value
     const fresh = demo ? DEMO : await get('auth/me')
-    const allowed = await get('knowledge-bases')
-    if (current !== token.value) return
-    me.value = fresh
-    profile.value = fresh
-    bases.value = allowed
-    const catalog = new Map(allowed.map(item => [item.id, item]))
-    if (!demo && fresh.role === 'admin') {
-      const managed = await get('knowledge-bases/managed')
-      if (current !== token.value) return
-      for (const item of managed) catalog.set(item.id, { ...item, editable: true })
-    }
-    libraries.value = [...catalog.values()]
-    if (fresh.role === 'admin') await listUsers(page.value)
+    if (version !== revision) return
+    me.value = profile.value = fresh
     error.value = ''
+    if (!isAdmin.value) {
+      clearManagement()
+      return
+    }
+    const [allowed, managed] = await Promise.all([get('knowledge-bases'), get('knowledge-bases/managed')])
+    if (version !== revision) return
+    const catalog = new Map(allowed.map(item => [item.id, item]))
+    for (const item of managed) catalog.set(item.id, { ...item, editable: true })
+    libraries.value = [...catalog.values()]
+    await listUsers(page.value)
   } catch (e) {
+    if (version !== revision) return
+    me.value = null
+    clearManagement()
     if (e.status !== 401) error.value = e.message
   }
 }
@@ -64,6 +73,7 @@ const pageSize = 10
 
 async function listUsers(next) {
   const data = await get('users?page=' + next + '&size=' + pageSize)
+  if (!isAdmin.value) return
   members.value = data.items
   total.value = data.total
   page.value = next
@@ -93,7 +103,14 @@ async function manage(next, user = null) {
   } finally { busy.value = false }
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  window.addEventListener('focus', load)
+})
+onUnmounted(() => {
+  revision++
+  window.removeEventListener('focus', load)
+})
 </script>
 
 <template>
@@ -103,15 +120,17 @@ onMounted(load)
         <a class="back" href="#/"><ArrowLeft :size="16"/>回到问答</a>
         <ThemeToggle/>
       </div>
-      <h1>账号与授权</h1>
+      <h1>设置</h1>
     </header>
     <p role="alert" v-if="error">{{ error }}</p>
-    <p v-if="permissionNotice" class="ok" role="status">{{ permissionNotice }}</p>
-    <KnowledgeBaseManager v-if="me && !demo" :libraries="libraries" :admin="me.role === 'admin'"
-      :initial-kb="props.initialKb" @changed="load" @documents="showDocuments" @access="grantAccess({library: $event})" />
-    <DocumentManager v-if="documents" v-bind="documents" @close="documents = null" />
-    <MemberAccessDialog v-if="access" v-bind="access" :libraries="libraries" :users="members" :me="me"
-      @changed="accessChanged" @close="access = null" />
+    <template v-if="isAdmin">
+      <p v-if="permissionNotice" class="ok" role="status">{{ permissionNotice }}</p>
+      <KnowledgeBaseManager :libraries="libraries" @changed="load"
+        @documents="showDocuments" @access="grantAccess({library: $event})" />
+      <DocumentManager v-if="documents" v-bind="documents" @close="documents = null" />
+      <MemberAccessDialog v-if="access" v-bind="access" :libraries="libraries" :users="members" :me="me"
+        @changed="accessChanged" @close="access = null" />
+    </template>
 
     <section class="panel">
       <h2>我的账号</h2>
@@ -120,15 +139,13 @@ onMounted(load)
         <dt>角色</dt><dd>{{ me?.role === 'admin' ? '管理员' : me?.role === 'demo' ? '演示身份' : '员工' }}</dd>
         <dt>账号 ID</dt>
         <dd class="id">{{ me?.id || '—' }} <button class="link" type="button" @click="copy">复制</button></dd>
-        <dt>可用知识库</dt>
-        <dd>{{ bases.length ? bases.map(b => b.name).join('、') : '暂无，需管理员授权' }}</dd>
       </dl>
       <p v-if="notice" class="ok" role="status">{{ notice }}</p>
     </section>
 
-    <section v-if="!demo && me?.role === 'admin'" class="panel">
+    <section v-if="isAdmin" class="panel">
       <h2>账号角色 · {{ total }} 人</h2>
-      <p class="tip">角色决定谁能管理账号。点击「分配知识库」选择这个人可以使用的资料。</p>
+      <p class="tip">管理员可以管理账号、知识库和文档。点击「分配知识库」设置成员可查询的资料。</p>
       <div v-for="u in members" :key="u.id" class="acts">
         <strong style="overflow-wrap:anywhere">{{ u.username }}{{ u.id === me.id ? '（我）' : '' }}</strong>
         <span>{{ u.role === 'admin' ? '管理员' : '员工' }}</span>
@@ -143,6 +160,6 @@ onMounted(load)
         <button :disabled="busy || page * pageSize >= total" @click="manage(page + 1)">下一页</button>
       </div>
     </section>
-    <p v-if="roleNotice" class="ok" role="status">{{ roleNotice }}</p>
+    <p v-if="isAdmin && roleNotice" class="ok" role="status">{{ roleNotice }}</p>
   </main>
 </template>
