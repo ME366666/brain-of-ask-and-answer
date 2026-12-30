@@ -1,7 +1,5 @@
 """C 负责会话持久化。只落库最终答复，不保存草稿或推送中的残缺正文。"""
 import uuid
-import hashlib
-import json
 from . import config
 from .services import course
 from fastapi import HTTPException
@@ -12,6 +10,7 @@ from .models.document import Feedback
 from .schemas import Ask, Identity, Result, Trace
 from .identity import authorize
 from .ai.queries import history_context
+from .ai import leave
 
 class Session(Model):
     id = fields.CharField(max_length=32, primary_key=True)
@@ -33,18 +32,8 @@ class RunLog(Model):
     summary = fields.JSONField()
 
 
-def combined_id(actor):
-    # Changing a grant or upstream mapping invalidates the entire mixed history.
-    scope = sorted((k, config.course_hub_id(actor.tenant_id, k)) for k in set(actor.kb_ids))
-    return "all:" + hashlib.sha256(json.dumps(scope).encode()).hexdigest()
-
-
-def scope_ids(actor):
-    return [*actor.kb_ids, combined_id(actor)] if actor.kb_ids else actor.kb_ids
-
-
 def owned(actor: Identity):
-    return Session.filter(tenant=actor.tenant_id, owner=actor.user_id, kb_id__in=scope_ids(actor))
+    return Session.filter(tenant=actor.tenant_id, owner=actor.user_id, kb_id__in=actor.kb_ids)
 
 
 async def load_session(actor: Identity, sid: str, *, lock=False):
@@ -77,10 +66,18 @@ async def recent_context(sid: str, hub_base: str | None = None, *, online=False)
             if status == "interrupted":
                 continue
             # Do not forward a previous library's questions after a mapping change.
-            if status != "answered" or turn.result.get("_hub_base") != hub_base:
+            if turn.result.get("_hub_base") != hub_base:
                 return history_context(recent)
             # Offline questions must never become implicit input to an online request.
             if online and (turn.result.get("agent") or {}).get("mode", turn.result.get("_mode")) != config.GENERATION:
+                return history_context(recent)
+            if status != "answered":
+                # Retain only a pending leave duration, not a refused prompt.
+                info = turn.result.get("agent") or {}
+                if not recent and info.get("outcome") == "clarify" and turn.result.get("answer") == leave.CLARIFY:
+                    days = leave.DAYS.search(leave.normalize(turn.question))
+                    if days:
+                        return f"请假{days[1]}天"
                 return history_context(recent)
             recent.append(turn)
             if len(recent) == 4:
@@ -92,34 +89,24 @@ async def recent_context(sid: str, hub_base: str | None = None, *, online=False)
 
 
 async def prepare(actor: Identity, ask: Ask):
-    scopes = ()
-    stored_id = ask.kb_id
-    if ask.kb_id == config.ALL_KB:
-        if not actor.kb_ids:
-            raise HTTPException(403, "请联系管理员开通问答权限")
-        if config.DASH_ON and not all(config.online_for(k) for k in actor.kb_ids):
-            raise HTTPException(409, "部分资料仅允许本地处理，请联系管理员启用本地检索。")
-        scopes = tuple(sorted(set(actor.kb_ids)))
-        stored_id = combined_id(actor)
-    else:
-        authorize(actor, ask.kb_id)
-    online = config.request_online(dict(mode=ask.mode, scopes=scopes, kb_id=ask.kb_id))
+    authorize(actor, ask.kb_id)
+    online = ask.mode != "extract" and config.online_for(ask.kb_id)
     if ask.mode == "deepseek" and (not online or config.GENERATION != "deepseek" or not config.API_KEY):
         raise HTTPException(409, "此知识库当前无法使用 DeepSeek，请切换到离线模式。")
     if ask.mode == "extract" and config.DASH_ON:
         raise HTTPException(409, "百炼检索环境不支持离线运行，请使用双库正式入口。")
     if ask.session_id:
         session = await load_session(actor, ask.session_id)
-        if session.kb_id != stored_id:
+        if session.kb_id != ask.kb_id:
             raise HTTPException(409, "切换知识库后请新建会话")
     else:
         async with in_transaction():
             session = await Session.create(id=uuid.uuid4().hex, tenant=actor.tenant_id,
-                                           owner=actor.user_id, kb_id=stored_id, title=ask.question[:40])
+                                           owner=actor.user_id, kb_id=ask.kb_id, title=ask.question[:40])
             if config.COURSE:
                 await course.new_session(session)
     previous = await recent_context(session.id, config.course_hub_id(actor.tenant_id, session.kb_id), online=online)
-    return dict(mode=config.GENERATION if online else "extract", managed_corpus=True, actor=actor, session_id=session.id, kb_id=ask.kb_id, scopes=scopes,
+    return dict(mode=config.GENERATION if online else "extract", managed_corpus=True, actor=actor, session_id=session.id, kb_id=session.kb_id,
                 request_id=uuid.uuid4().hex, question=ask.question, previous=previous,
                 rounds=0, used=0, reason="")
 
@@ -127,19 +114,15 @@ async def save(question: str, result: Result, summary: Trace):
     saved = result.model_dump()
     if not result.agent and summary:
         saved["_mode"] = summary.generation
+    if config.COURSE and result.citations:
+        first = result.citations[0]
+        hub_base = config.course_hub_id(first.tenant_id, first.kb_id)
+        if hub_base:
+            saved["_hub_base"] = hub_base
     async with in_transaction():
         # Another tab may have deleted this session during generation.
-        session = await Session.filter(id=result.session_id).select_for_update().first()
-        if not session:
+        if not await Session.filter(id=result.session_id).select_for_update().first():
             raise HTTPException(404, "会话已删除，请新建会话")
-        if config.COURSE and result.citations:
-            first = result.citations[0]
-            hub_base = config.course_hub_id(first.tenant_id, first.kb_id)
-            if session.kb_id.startswith("all:"):
-                saved["_hub_bases"] = {c.kb_id: config.course_hub_id(c.tenant_id, c.kb_id)
-                                       for c in result.citations}
-            elif hub_base:
-                saved["_hub_base"] = hub_base
         turn = await Turn.create(session_id=result.session_id, request_id=result.request_id,
                                  question=question, result=saved)
         await RunLog.create(turn=turn, summary=summary.model_dump())

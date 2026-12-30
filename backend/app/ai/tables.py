@@ -7,6 +7,8 @@ from decimal import Decimal
 import re
 import unicodedata
 
+from .quantities import normalize
+
 
 def compact(s):
     return re.sub(r"\s+", "", unicodedata.normalize("NFKC", s)).upper()
@@ -20,14 +22,31 @@ TIERS = (("一类城市", "北京|上海|广州|深圳|北上广深|一类城市
          ("县城", "县城|乡镇"))
 
 
+IMPACT = r"(?:会不会|是否会?|会|有可能)?(?:影响(?:数据)?采集|对(?:数据)?采集(?:有|造成|产生)?影响)"
+APPROVAL = r"审批|谁批|批准|签字|谁来批|找谁批"
+MONEY = r"\d{1,9}(?:\.\d{1,2})?万?(?:元|块钱|块)?"
+
+
 def context(question, previous):
     if CODE.search(question) or not previous:
         return question
+    q = normalize(question)
     codes = set(CODE.findall(previous))
-    if len(codes)==1 and re.fullmatch(
-            r"(?:那)?(?:它|这个故障|这个错误|这个代码|该故障|这个)?(?:怎么处理|如何处理|怎么排查|严重吗|严重等级|触发条件|影响采集|会影响采集|会不会影响采集|是否影响采集|什么原因)[是什么呢吗？?]*",
-            question.strip()):
+    if len(codes) == 1 and re.fullmatch(
+            rf"(?:那|那么)?(?:它|这个故障|这个错误|这个代码|该故障|这个)?(?:怎么处理|如何处理|怎么排查|严重吗|严重等级|触发条件|{IMPACT}|什么原因)[是什么呢吗啊?。!]*",
+            q):
         return "ERR-" + next(iter(codes)) + " " + question
+    if "报销" in previous and re.search(APPROVAL, previous):
+        amount = re.fullmatch(rf"(?:那|那么|如果|换成|改成)?(?:是)?({MONEY})(?:呢|的话)?[?。!]*", q)
+        if amount:
+            return f"单笔报销{amount[1]}谁审批？"
+    role = re.fullmatch(r"(?:那|那么|换成|改成|如果是)?(经理|主管|总监|普通员工|部门经理|总监及以上)呢?[?。!]*", q)
+    if role and re.search("住宿|酒店|宾馆", previous):
+        tiers = [name for name,pat in TIERS if re.search(pat,previous)]
+        if len(tiers) == 1:
+            replaced, count = re.subn("普通员工|部门经理|经理|主管|总监及以上|总监", role[1], previous)
+            if count <= 1:
+                return replaced if count else role[1] + previous
     return question
 
 
@@ -52,13 +71,13 @@ def lookup(question, rows, enterprise=False):
     excel = [c for c in rows if c.title.lower().endswith(".xlsx")]
     errors = [c for c in excel if "故障代码：" in c.text]
     if codes and (enterprise or errors):
-        if re.search("质保|保修|价格|多少钱|费用|保养周期|维修时长|密码", q):
+        if re.search("质保|保修|价格|多少钱|费用|保养周期|维修时长|维修.*(?:多久|几天|多少天)|负责人|谁负责|密码", q):
             return []
         matches = [c for c in errors if set(CODE.findall(c.text.split("|")[0])) & codes]
         if {code for c in matches for code in CODE.findall(c.text.split("|")[0])} != codes:
             return []
         return matches
-    if enterprise and re.search("影响采集|严重等级|触发条件",q) and not re.search(
+    if enterprise and re.search(rf"{IMPACT}|严重等级|触发条件",q) and not re.search(
             "RS485|电压|温度|存储|网关|固件|协议|模型|握手|校验|缓存|告警|心跳|同步|电源|从站",q):
         raise NeedDetail("请补充故障代码或故障名称，以便核对相应记录。")
     indicators = [c for c in excel if "指示灯：" in c.text and "状态：" in c.text]
@@ -92,6 +111,8 @@ def lookup(question, rows, enterprise=False):
         return []
     if re.search("报销|差旅|出差",q) and re.search("电话|热线|邮箱",q):
         return [c for c in rows if re.search("电话|热线|邮箱",c.text) and "报销" in c.title]
+    if "备机" in q and "颜色" in q:
+        return [c for c in rows if "备机" in c.text and "颜色" in c.text]
     if re.search("备机",q) and not re.search("购买价格|型号列表|赔偿",q):
         return [c for c in rows if "备机借用" in c.text]
     if re.search("保修|质保|保内",q):
@@ -112,14 +133,21 @@ def lookup(question, rows, enterprise=False):
             columns.append("住宿标准")
         return [c for column in columns for c in rows if "城市类别：" in c.text and column in c.text and
                 any(("三类城市" if t=="县城" and column=="伙食补贴：" else t) in c.text for t in tiers)]
-    if re.search("报销",q) and re.search("审批|谁批|批准|签字",q):
-        m = re.search(r"(\d+(?:\.\d+)?)(万?)元", q.replace(",",""))
-        if m:
-            amount = Decimal(m[1])*(10000 if m[2] else 1)
-            matches = [c for c in rows if "单笔金额：" in c.text and amount_in_band(amount,c.text)]
-            if len(matches)>1:
-                raise NeedDetail("金额位于制度中两个审批档位的交界处，归属不明确，请向财务部确认。")
-            return matches
+    if "报销" in q and re.search(APPROVAL, q):
+        money = normalize(question)
+        amounts = re.findall(r"(?<![\d.,-])(\d{1,9}(?:\.\d{1,2})?)(万?)(?:元|块钱|块|(?=谁|由|找|需要|要|该|应|[?。!]|$))", money)
+        if re.search("美元|欧元|日元|英镑|港元|余元|左右|大约|超过|不足|以上|以下|至|不到", money):
+            raise NeedDetail("请提供以人民币元计的单笔确定金额，以便核对审批档位。")
+        if len(amounts) != 1 or len(re.findall(r"\d+(?:\.\d+)?", money)) != 1:
+            raise NeedDetail("请说明一笔报销的具体金额，例如“报销 2600 元由谁审批？”")
+        number, unit = amounts[0]
+        amount = Decimal(number) * (10000 if unit else 1)
+        if amount <= 0:
+            raise NeedDetail("请提供大于零的单笔报销金额。")
+        matches = [c for c in rows if "单笔金额：" in c.text and amount_in_band(amount,c.text)]
+        if len(matches)>1:
+            raise NeedDetail("金额位于制度中两个审批档位的交界处，归属不明确，请向财务部确认。")
+        return matches
     if re.search("火车|飞机|市内交通|座位|舱位|高铁",q) and not re.search("升舱|时长|超过",q):
         role = re.search("普通员工|总经理|主管|经理|总监|分管副总",q)
         if role:
