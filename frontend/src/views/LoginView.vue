@@ -1,7 +1,7 @@
 <script setup>
 import PixelBot from '../components/PixelBot.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
-import { BookOpen, ArrowRight, Eye, EyeOff } from 'lucide-vue-next'
+import { ArrowRight, Eye, EyeOff } from 'lucide-vue-next'
 import { ref, onMounted } from 'vue'
 import { get, post } from '../api.js'
 import { save, DEMO } from '../auth.js'
@@ -41,13 +41,13 @@ function demo() {
 <template>
   <div class="gate">
     <header class="gate-header">
-      <div class="brand"><span class="brand-icon"><BookOpen :size="17" /></span>问答大脑</div>
+      <div class="brand"><img class="brand-icon" src="/zhilan.svg" alt="" />知澜</div>
       <ThemeToggle/>
     </header>
     <form class="card" @submit.prevent="submit">
       <PixelBot />
       <h1>欢迎回来</h1>
-      <p class="lead">登录问答大脑，继续你的会话。</p>
+      <p class="lead">登录知澜，继续你的会话。</p>
       <label>用户名
         <input v-model="username" autocomplete="username" maxlength="64" placeholder="请输入用户名" />
       </label>

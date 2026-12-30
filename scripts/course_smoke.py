@@ -72,7 +72,9 @@ def main():
     with TestClient(app) as c:
         created = c.post("/api/auth/register", json=account)
         assert created.json()["code"] == "200", created.text
-        uid = created.json()["data"]["id"]
+        public_id = created.json()["data"]["id"]
+        assert len(public_id) == 6 and public_id.isdecimal()
+        uid = str(int(public_id))
         assert c.post("/api/auth/register", json=account).json()["code"] == "409"
         login = c.post("/api/auth/login", json=account).json()["data"]
         assert login["expires_in"] == 86400 and login["user"]["role"] == "USER"

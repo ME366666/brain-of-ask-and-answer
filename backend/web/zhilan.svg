@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <title>知澜</title>
+  <defs>
+    <linearGradient id="sea" x1="8" y1="0" x2="40" y2="48" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2685fb"/><stop offset="1" stop-color="#313bcf"/>
+    </linearGradient>
+  </defs>
+  <rect width="48" height="48" rx="14" fill="url(#sea)"/>
+  <path d="M8 13c5 0 10 1 14 5v12c-4-3-8-5-14-5V13Z" fill="#fff"/>
+  <path d="M40 11c-8 1-14 6-14 13v5c4-5 8-7 14-8V11Z" fill="#9ff5ff"/>
+  <path d="M8 29c8-1 12 6 18 3 5-2 8-7 14-7v6c-6 0-9 6-16 6S14 32 8 34v-5Z" fill="#fff"/>
+</svg>

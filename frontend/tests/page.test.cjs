@@ -47,7 +47,10 @@ function page(storage = {}) {
         reader.readAsText(file)
       } else send(opts)
     })
-  w.eval(fs.readFileSync('backend/web' + new URL(d.querySelector('script').src).pathname, 'utf8'))
+  // jsdom runs the bundle as a classic script. Resolve Vite asset URLs as a module would.
+  const script = new URL(d.querySelector('script').src)
+  const bundle = fs.readFileSync('backend/web' + script.pathname, 'utf8')
+  w.eval(bundle.replaceAll('import.meta.url', JSON.stringify(script.href)))
   return w
 }
 test.after(() => bridge.stdin.end())
@@ -79,6 +82,9 @@ test('编译页面与真实接口联调', async () => {
   click('.gate button[type=submit]')
   await wait(() => one('.examples button'))
   const uid = JSON.parse(w.localStorage.getItem('qa.profile')).id
+  assert.match(one('.brand').textContent, /知澜/)
+  assert(one('.brand img').src.endsWith('zhilan.svg'))
+  assert.match(uid, /^[0-9]{6}$/)
   assert(!one('footer button[type=submit]').disabled)
   assert.equal(one('.libraries, .scope, footer select'), null)
   assert.doesNotMatch(w.document.body.textContent, /人事制度|知识库/)
@@ -179,7 +185,7 @@ test('编译页面与真实接口联调', async () => {
   await wait(() => one('.examples'))
   fill(one('footer textarea'), '公司食堂的午餐补贴标准是多少？')
   click('footer button[type=submit]')
-  await wait(() => one('article h3 small')?.textContent === '依据不足')
+  await wait(() => one('article .answer')?.textContent.trim() && !one('.new').disabled)
   assert.notEqual(JSON.parse(w.sessionStorage.getItem('qa.current')).sid, firstId)
   assert.match(one('.agent-log').textContent, /需要补查/)
   assert.equal(all('.cite').length, 0)
@@ -220,7 +226,7 @@ test('编译页面与真实接口联调', async () => {
   assert.equal(one('footer textarea').value,'年假如何申请？')
   click('footer button[type=submit]')
   await wait(() => one('.cite') && !one('.model-btn').disabled)
-  assert.equal(one('.mode-label').textContent,'离线模式')
+  assert.equal(one('article h3, article .mode-label'),null)
   w = page({ session: { ...w.sessionStorage }, local: { ...w.localStorage } })
   await wait(() => one('.cite') && !one('.model-btn').disabled)
   assert.equal(one('.model-btn').textContent.trim(),'离线模式')
@@ -231,13 +237,13 @@ test('编译页面与真实接口联调', async () => {
   fill(one('footer textarea'),'年假如何申请？')
   click('footer button[type=submit]')
   await wait(() => one('.mode-fallback') && !one('.model-btn').disabled)
-  assert.deepEqual(all('.mode-label').map(el=>el.textContent),['离线模式','DeepSeek'])
+  assert.equal(all('article h3, article .mode-label').length,0)
   click('.mode-fallback')
   await wait(() => one('.model-btn').textContent.includes('离线'))
   assert.equal(all('.question').length,2)
   w = page({ session: { ...w.sessionStorage }, local: { ...w.localStorage } })
-  await wait(() => all('.mode-label').length===2)
-  assert.deepEqual(all('.mode-label').map(el=>el.textContent),['离线模式','DeepSeek'])
+  await wait(() => all('article .answer').length===2)
+  assert.equal(all('article h3, article .mode-label').length,0)
 
   const current = () => JSON.parse(w.sessionStorage.getItem('qa.current')).sid
   const activeId = current()

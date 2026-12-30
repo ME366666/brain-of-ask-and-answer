@@ -1,7 +1,7 @@
 <script setup>
 import PixelBot from '../components/PixelBot.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
-import { BookOpen, Eye, EyeOff } from 'lucide-vue-next'
+import { Eye, EyeOff } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { post } from '../api.js'
 import { save } from '../auth.js'
@@ -35,7 +35,7 @@ async function submit() {
 <template>
   <div class="gate">
     <header class="gate-header">
-      <div class="brand"><span class="brand-icon"><BookOpen :size="17" /></span>问答大脑</div>
+      <div class="brand"><img class="brand-icon" src="/zhilan.svg" alt="" />知澜</div>
       <ThemeToggle/>
     </header>
     <form class="card" @submit.prevent="submit">

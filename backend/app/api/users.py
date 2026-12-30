@@ -49,6 +49,8 @@ async def users(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
 
 @router.patch("/{id}/role")
 async def change_role(id: str, body: RoleChange, actor=Depends(admin)) -> Profile:
+    if config.COURSE and id.isascii() and id.isdecimal() and len(id) == 6:
+        id = str(int(id))
     async with in_transaction():
         # Serialize admin changes and recheck the caller after acquiring the locks.
         admins = await Account.filter(tenant=actor.tenant, active=True, role="admin").order_by(

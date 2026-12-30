@@ -13,6 +13,7 @@ def test_account_lifecycle(client, monkeypatch):
     assert invalid.status_code == 422 and "short" not in invalid.text
     created = post(register, json=data)
     assert created.status_code == 201
+    assert len(created.json()["id"]) == 6 and created.json()["id"].isdecimal()
     assert set(created.json()) == {"id", "username", "role"}
     assert created.json()["role"] == "employee"
     assert post(register, json=data).status_code == 409
@@ -37,3 +38,19 @@ def test_account_lifecycle(client, monkeypatch):
     monkeypatch.setattr(accounts, "ALLOW_DEMO", False)
     assert client.get("/api/sessions").status_code == 401
     assert client.get("/api/sessions", headers=second).status_code == 200
+
+
+def test_course_ids_keep_original_session_key(monkeypatch):
+    from backend.app.api.auth import Profile
+    monkeypatch.setattr(accounts.config, "COURSE", True)
+    for uid, expected in [("4", "000004"), ("100005", "100005")]:
+        assert Profile(id=uid, username="staff", role="employee").id == expected
+
+
+def test_number_collision_retries(client, monkeypatch):
+    from backend.app.api import auth
+    values = iter([301, 301, 302])
+    monkeypatch.setattr(auth.secrets, "randbelow", lambda _: next(values))
+    for name, expected in [("first", "100301"), ("second", "100302")]:
+        res = client.post("/api/auth/register", json={"username": name, "password": "test-only-password"})
+        assert res.json()["id"] == expected

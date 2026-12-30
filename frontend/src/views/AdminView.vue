@@ -133,6 +133,7 @@ onUnmounted(() => {
       <p class="tip">全员都可以提问。管理员还可以管理知识库、文档和账号角色。</p>
       <div v-for="u in members" :key="u.id" class="acts">
         <strong style="overflow-wrap:anywhere">{{ u.username }}{{ u.id === me.id ? '（我）' : '' }}</strong>
+        <span class="account-number">ID {{ u.id }}</span>
         <span>{{ u.role === 'admin' ? '管理员' : '员工' }}</span>
         <button class="ghost" :disabled="busy" @click="manage(page, u)">
           {{ u.role === 'admin' ? '设为员工' : '设为管理员' }}
