@@ -37,13 +37,10 @@ async def create(username=None, password=None, if_missing=False):
         digest = PasswordHasher().hash(password)
         async with in_transaction():
             if await course.rows("SELECT id FROM `user` WHERE role='ADMIN' AND status='NORMAL' FOR UPDATE"):
-                raise SystemExit("已有管理员，请登录后通过用户管理分配权限")
+                raise SystemExit("已有管理员，请使用现有账号登录")
             uid = await course.register(name, digest)
             await course.role(uid, "admin")
             await accounts.Account.create(id=uid, username=name, password_hash=digest, role="admin")
-            for item in await course.catalog():
-                await accounts.Membership.create(account_id=uid, tenant="demo", kb_id=str(item["id"]),
-                                                 permission="manage")
         print("课程管理员已创建，请用刚设置的账号密码登录。")
     finally:
         await Tortoise.close_connections()

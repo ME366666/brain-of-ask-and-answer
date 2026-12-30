@@ -104,7 +104,7 @@ def conflicting(chunks):
             if not nums:
                 continue
             key = re.sub(pattern, "#", compact)
-            before, doc = values.setdefault(key, (nums, chunk.doc_id))
-            if before != nums and doc != chunk.doc_id:
+            before, doc = values.setdefault(key, (nums, (chunk.kb_id, chunk.doc_id)))
+            if before != nums and doc != (chunk.kb_id, chunk.doc_id):
                 return True
     return False

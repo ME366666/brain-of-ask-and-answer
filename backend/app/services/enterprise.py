@@ -7,7 +7,7 @@ import asyncpg
 import numpy as np
 from tortoise.transactions import in_transaction
 
-from .. import accounts, config
+from .. import config
 from ..ai import local, neural, vector_store
 from . import course, course_search
 
@@ -30,15 +30,12 @@ async def seed():
         if len(docs) != 4 or sum(map(len, docs.values())) != 125:
             raise RuntimeError("企业资料清单不完整")
         kb = await course.new_base(SimpleNamespace(id=None),
-                                   {"name": name, "description": "设备、售后与差旅制度 · 限本地处理"})
+                                   {"name": name, "description": "设备、售后与差旅制度"})
         if config.course_hub_id("demo", kb):
             raise RuntimeError("企业实训资料不可映射外部知识中枢")
         for title, parts in docs.items():
             await course_search.add_document(kb, title, None, parts)
         await course.write("UPDATE qa_seed_registry SET kb_id=%s WHERE seed_name='enterprise-v1'", kb)
-        for admin in await accounts.Account.filter(tenant="demo", role="admin"):
-            await accounts.Membership.get_or_create(account_id=admin.id, tenant="demo", kb_id=kb,
-                                                    defaults={"permission": "manage"})
         return kb
 
 

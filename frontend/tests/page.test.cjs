@@ -8,7 +8,7 @@ const bridge = spawn(process.env.PYTHON || 'python', ['frontend/tests/bridge.py'
   stdio: ['pipe', 'pipe', 'inherit'],
 })
 const pending = new Map(),
-  calls = []
+  calls = [], chatRequests = []
 require('node:readline')
   .createInterface({ input: bridge.stdout })
   .on('line', (line) => {
@@ -33,65 +33,70 @@ function page(storage = {}) {
   }
   w.Element.prototype.scrollIntoView = function () {}
   w.TextDecoder = TextDecoder
-  w.fetch = (url, opts) =>
+  w.fetch = (url, opts = {}) =>
     new Promise((resolve) => {
       const id = calls.length
       calls.push(url)
+      if (url === '/api/chat/stream') chatRequests.push(JSON.parse(opts.body))
       pending.set(id, resolve)
-      bridge.stdin.write(JSON.stringify({ url, id, ...opts }) + '\n')
+      const send = request => bridge.stdin.write(JSON.stringify({ url, id, ...request }) + '\n')
+      if (opts.body instanceof w.FormData) {
+        const file = opts.body.get('file')
+        const reader = new w.FileReader()
+        reader.onload = () => send({ ...opts, body: undefined, file: { name: file.name, text: reader.result } })
+        reader.readAsText(file)
+      } else send(opts)
     })
   w.eval(fs.readFileSync('backend/web' + new URL(d.querySelector('script').src).pathname, 'utf8'))
   return w
 }
-test('编译页面与真实接口联调', async (t) => {
-  t.after(() => bridge.stdin.end())
-  let w = page()
-  const one = (s) => w.document.querySelector(s)
-  const all = (s) => [...w.document.querySelectorAll(s)]
+test.after(() => bridge.stdin.end())
+function controls(currentWindow) {
+  const one = (s) => currentWindow().document.querySelector(s)
+  const all = (s) => [...currentWindow().document.querySelectorAll(s)]
   const click = (s) => one(s).click()
   const wait = async (fn) => {
     for (let i = 0; i < 500; i++) {
       if (fn()) return
       await new Promise((r) => setTimeout(r, 10))
     }
-    assert.fail(String(fn) + ' ' + w.document.body.textContent)
+    assert.fail(String(fn) + ' ' + currentWindow().document.body.textContent)
   }
   const fill = (el, value, type = 'input') => {
     el.value = value
-    el.dispatchEvent(new w.Event(type, { bubbles: true }))
+    el.dispatchEvent(new el.ownerDocument.defaultView.Event(type, { bubbles: true }))
   }
+  return { one, all, wait, click, fill }
+}
+test('编译页面与真实接口联调', async () => {
+  let w = page()
+  const { one, all, wait, click, fill } = controls(() => w)
   await wait(() => one('.gate .link'))
   click('.gate .link')
   await wait(() => one('input[autocomplete=new-password]'))
   fill(one('input'), 'test-d')
   all('input[type=password]').forEach((el) => fill(el, 'temporary-test'))
   click('.gate button[type=submit]')
-  await wait(() => one('.welcome .link'))
-  assert(one('footer button[type=submit]').disabled)
-  const uid = JSON.parse(w.localStorage.getItem('qa.profile')).id
-  await w.fetch('fixture-grant', { uid })
-  w.dispatchEvent(new w.Event('focus'))
   await wait(() => one('.examples button'))
+  const uid = JSON.parse(w.localStorage.getItem('qa.profile')).id
+  assert(!one('footer button[type=submit]').disabled)
+  assert.equal(one('.libraries, .scope, footer select'), null)
+  assert.doesNotMatch(w.document.body.textContent, /人事制度|知识库/)
   click('header .act')
-  await wait(() => one('input[type=file]'))
-  const viewDocs = () => one('input[type=file]').parentElement.querySelector('button')
-  await wait(() => !viewDocs().disabled)
-  viewDocs().click()
-  await wait(() => w.document.body.textContent.includes('考勤与请假管理办法'))
-  fill(one('input[list=kb-ids]'), 'fixture')
-  await wait(() => !w.document.body.textContent.includes('考勤与请假管理办法'))
-  w.location.hash = '#/'
+  await wait(() => one('.admin .id')?.textContent.includes(uid))
+  assert.equal(one('.kb-library, .kb-row, .new-library, .upload-docs, .member-access'), null)
+  assert.doesNotMatch(one('.admin').textContent, /知识库|人事制度|上传文档|成员权限/)
+  assert(!calls.some(url => url.includes('/knowledge-bases') || url.includes('/users?')))
+  click('.admin .back')
   await wait(() => one('.examples button'))
   click('.examples button')
   await wait(() => one('.cite'))
-  await w.fetch('fixture-revoke', { uid })
-  w.dispatchEvent(new w.Event('focus'))
-  await wait(() => one('.welcome .link'))
-  assert.equal(one('article'), null)
-  assert.equal(one('nav button'), null)
+  assert.equal(chatRequests.at(-1).kb_id, '__all__')
+  assert.doesNotMatch(one('.cite').textContent, /人事制度/)
+  await wait(() => !one('.new').disabled)
   w = page({ session: { ...w.sessionStorage }, local: { ...w.localStorage } })
-  await wait(() => one('.welcome .link'))
-  assert.equal(one('article'), null)
+  await wait(() => one('.cite') && !one('.new').disabled)
+  assert.equal(all('.question').length, 1)
   click('aside [aria-label="退出登录"]')
   await wait(() => all('.gate .link').length === 2)
   all('.gate .link')[1].click()
@@ -159,18 +164,31 @@ test('编译页面与真实接口联调', async (t) => {
   assert(one('.cite'))
   click('.new')
   await wait(() => !one('article'))
-  fill(one('footer select'), 'fixture', 'change')
+  assert.equal(one('.libraries, .scope, footer select'), null)
+  fill(one('footer textarea'), '年休假需要提前几天申请？ERR-3011 如何处理？')
+  click('footer button[type=submit]')
+  await wait(() => all('.cite').length === 2 && !one('.new').disabled)
+  assert.equal(chatRequests.at(-1).kb_id, '__all__')
+  assert.equal(chatRequests.at(-1).session_id, null)
+  assert.doesNotMatch(w.document.body.textContent, /人事制度|企业实训资料|全部知识库|流程样本/)
+  assert.match(all('.cite')[1].textContent, /故障代码/)
+  assert(!all('.session-row button').some(b => /知识库|__all__/.test(b.title)))
+  all('.cite')[1].click()
+  await wait(() => one('blockquote')?.textContent.includes('ERR-3011'))
+  click('.new')
   await wait(() => one('.examples'))
-  click('.examples button:last-child')
+  fill(one('footer textarea'), '公司食堂的午餐补贴标准是多少？')
+  click('footer button[type=submit]')
   await wait(() => one('article h3 small')?.textContent === '依据不足')
   assert.notEqual(JSON.parse(w.sessionStorage.getItem('qa.current')).sid, firstId)
   assert.match(one('.agent-log').textContent, /需要补查/)
   assert.equal(all('.cite').length, 0)
   assert.equal(all('article').length, 1)
-  await wait(() => !one('footer select').disabled)
-  fill(one('footer select'), 'enterprise', 'change')
-  await wait(() => one('.examples button')?.textContent.includes('ERR-3011'))
-  click('.examples button')
+  await wait(() => !one('.new').disabled)
+  click('.new')
+  await wait(() => one('.examples'))
+  fill(one('footer textarea'), 'ERR-3011 的触发条件是什么？')
+  click('footer button[type=submit]')
   await wait(() => one('.cite'))
   assert.match(one('.cite').textContent, /故障代码.*第7行/)
   assert.match(one('.answer').textContent, /RS485/)
@@ -189,8 +207,9 @@ test('编译页面与真实接口联调', async (t) => {
   assert.equal(one('.model-btn').textContent.trim(),'离线模式')
   await w.fetch('fixture-model')
   w.dispatchEvent(new w.Event('focus'))
-  await wait(() => one('.mode-option small')?.textContent.includes('当前知识库'))
-  fill(one('footer select'), 'fixture', 'change')
+  await wait(() => !one('.mode-option').disabled)
+  assert.doesNotMatch(one('footer').textContent, /仅允许离线/)
+  click('.new')
   await wait(() => one('.model-btn').textContent.includes('DeepSeek'))
   if (!one('.mode-option')) click('.model-btn')
   await wait(() => one('.mode-option'))
@@ -282,13 +301,137 @@ test('编译页面与真实接口联调', async (t) => {
   w = original
   w.dispatchEvent(new w.Event('focus'))
   await wait(() => !one('article') && !current())
+})
 
-  w = page()
+test('旧单库会话可查阅，发送时自动新建全范围会话', async () => {
+  let w = page()
+  const { one, wait, click, fill } = controls(() => w)
+  const headers = { token: 'demo-bob', 'Content-Type': 'application/json' }
+  const response = await w.fetch('/api/chat', {
+    headers, method: 'POST', body: JSON.stringify({ question: '年假如何申请？', kb_id: 'hr', mode: 'extract' })
+  })
+  const old = await response.json()
+  assert(old.session_id)
+  w = page({
+    session: { 'qa.current': JSON.stringify({ user: 'bob', kb: 'hr', sid: old.session_id }) },
+    local: { 'qa.token': 'demo-bob', 'qa.profile': JSON.stringify({ id: 'bob', username: 'bob', role: 'demo' }) }
+  })
+  await wait(() => one('.question') && !one('.new').disabled)
+  assert.match(one('.dock').textContent, /旧版会话/)
+  assert.equal(one('.scope, .libraries, footer select'), null)
+  fill(one('footer textarea'), '漏打卡怎么补卡？')
+  click('footer button[type=submit]')
+  await wait(() => one('.question')?.textContent.includes('漏打卡') && !one('.new').disabled)
+  assert.equal(chatRequests.at(-1).kb_id, '__all__')
+  assert.equal(chatRequests.at(-1).session_id, null)
+  const sessions = await (await w.fetch('/api/sessions', { headers })).json()
+  assert(sessions.some(s => s.id === old.session_id && s.kb_id === 'hr'))
+  assert(sessions.some(s => s.id !== old.session_id && s.kb_id === '__all__'))
+})
+
+test('新库无需分配即可共享，维护功能仍限管理员使用', async () => {
+  const w = page()
+  const { one, all, wait, click, fill } = controls(() => w)
+  await wait(() => one('.gate .link'))
+  click('.gate .link')
+  await wait(() => one('input[autocomplete=new-password]'))
+  fill(one('input'), 'library-owner')
+  all('input[type=password]').forEach(el => fill(el, 'temporary-test'))
+  click('.gate button[type=submit]')
+  await wait(() => one('.examples button'))
+  const uid = JSON.parse(w.localStorage.getItem('qa.profile')).id
+  await w.fetch('fixture-admin', { uid })
+  const employee = await w.fetch('/api/auth/register', { method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ username:'library-guest', password:'temporary-test' }) })
+  assert.equal(employee.status, 201)
+  const login = await w.fetch('/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ username:'library-guest', password:'temporary-test' }) })
+  const guest = await login.json()
+  click('header .act')
+  await wait(() => one('.new-library') && one('.kb-row'))
+  const existing = all('.kb-row').length
+  const created = () => one('.edit-library')?.closest('.kb-row')
+  assert.doesNotMatch(one('.admin').textContent, /成员权限|分配知识库|撤销权限/)
+  assert.equal(one('.kb-editor'), null)
+  click('.new-library')
+  await wait(() => one('.kb-editor[open] input'))
+  fill(one('.kb-editor input'), '   ')
+  await wait(() => one('.kb-editor button[type=submit]').disabled)
+  click('.kb-editor .cancel')
+  await wait(() => !one('.kb-editor'))
+  assert.equal(all('.kb-row').length, existing)
+  click('.new-library')
+  await wait(() => one('.kb-editor[open] input'))
+  assert.equal(one('.kb-editor input').value, '')
+  fill(one('.kb-editor input'), ' 晋升制度 ')
+  fill(one('.kb-editor textarea'), '岗位晋升条件')
+  const submit = '.kb-editor button[type=submit]'
+  await wait(() => !one(submit).disabled)
+  const fetch = w.fetch
+  w.fetch = async () => new Response('{"detail":"保存失败"}', { status: 503 })
+  click(submit)
+  await wait(() => one('.kb-editor[open] [role=alert]'))
+  assert.equal(one('.kb-editor textarea').value, '岗位晋升条件')
+  w.fetch = fetch
+  click(submit)
+  click(submit)
+  await wait(() => one('.docs-dialog[open] input') && !one('.choose-file').disabled && created())
+  assert.equal(one('.kb-editor'), null)
+  assert.equal(all('.kb-row').length, existing + 1)
+  assert.equal(one('.docs-dialog strong').textContent, '晋升制度')
+  const kb = created().querySelector('.kb-id').title
+  const file = new w.File(['岗位晋升须在每年四月提交申请。'], '说明.txt', { type: 'text/plain' })
+  const picker = one('.docs-dialog input[type=file]')
+  Object.defineProperty(picker, 'files', { value: [file] })
+  picker.dispatchEvent(new w.Event('change', { bubbles: true }))
+  await wait(() => one('.doc-row .ready'))
+  assert.equal(one('.doc-row strong').textContent, file.name)
+  assert(calls.includes('/api/knowledge-bases/' + kb + '/documents?background=true'))
+  assert(!calls.some(url => url.includes('/' + kb + '/members/')))
+  click('.docs-dialog .icon-btn')
+  await wait(() => !one('.docs-dialog'))
+  click('.kb-row .edit-library')
+  await wait(() => one('.kb-editor[open] input'))
+  assert.equal(one('.kb-editor input').value, '晋升制度')
+  fill(one('.kb-editor input'), '晋升规则')
+  click(submit)
+  await wait(() => created()?.textContent.includes('晋升规则'))
+  assert.equal(one('.docs-dialog'), null)
+  created().querySelector('.upload-docs').click()
+  await wait(() => one('.doc-row .ready'))
+  assert.equal(one('.doc-row strong').textContent, file.name)
+  click('.docs-dialog .icon-btn')
+  await wait(() => !one('.docs-dialog'))
+  assert.equal(one('.member-access'), null)
+  const headers = {token:guest.access_token, 'Content-Type':'application/json'}
+  const updated = await (await w.fetch('/api/auth/me', {headers})).json()
+  assert(updated.kb_ids.includes(kb))
+  const answer = await (await w.fetch('/api/chat', {method:'POST', headers,
+    body:JSON.stringify({kb_id:'__all__', question:'岗位晋升须在什么时候提交申请？', mode:'extract'})})).json()
+  assert(answer.citations.some(c => c.kb_id === kb && c.text.includes('四月')), JSON.stringify(answer))
+  assert(!calls.some(url => url.includes('/members/')))
+  click('.admin .back')
+  await wait(() => one('footer textarea') && !one('footer textarea').disabled)
+  assert.equal(one('.scope, .libraries, footer select, .kb-library'), null)
+  assert.doesNotMatch(w.document.body.textContent, /晋升规则/)
+  click('.profile')
+  await wait(() => created()?.textContent.includes('晋升规则'))
+  click('.edit-library')
+  await wait(() => one('.kb-editor[open]'))
+  await w.fetch('fixture-employee', { uid })
+  w.dispatchEvent(new w.Event('focus'))
+  await wait(() => !one('.kb-library') && !one('.kb-editor'))
+  assert.doesNotMatch(one('.admin').textContent, /知识库|晋升规则|上传文档|成员权限/)
+  assert.match(one('.admin').textContent, /员工/)
+})
+
+test('全库问答支持连续住宿核算和展示模式', async () => {
+  const w = page()
+  const { one, all, wait, click, fill } = controls(() => w)
   await wait(() => all('.gate .link')[1])
   all('.gate .link')[1].click()
-  await wait(() => one('footer select option[value=enterprise]'))
-  fill(one('footer select'), 'enterprise', 'change')
-  await wait(() => one('.side-row.selected')?.textContent.includes('企业实训'))
+  await wait(() => one('footer textarea'))
+  assert.equal(one('footer select'), null)
   for (const [i, [q, sum]] of [
     ['普通员工去北京住5晚，每晚600元', '2500 元'],
     ['如果我是经理呢？', '3000 元'],

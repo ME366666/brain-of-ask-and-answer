@@ -28,7 +28,7 @@ export function clear() {
 }
 
 // 演示身份沿用后端 DEMO 表，仅本机 ALLOW_DEMO=1 时可用，用来保留原有问答联调方式。
-export const DEMO = { id: 'alice', username: 'demo-alice', role: 'demo', kb_ids: ['hr', 'fixture'] }
+export const DEMO = { id: 'alice', username: 'demo-alice', role: 'demo' }
 
 // 同一浏览器的其他标签页更换了身份，立即丢弃当前页的内存状态。
 window.addEventListener('storage', event => {

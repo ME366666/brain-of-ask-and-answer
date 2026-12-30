@@ -9,9 +9,9 @@ from urllib.parse import urlsplit
 if any((u.hostname, u.port) != ("127.0.0.1", port) for u,port in (
     (urlsplit(env.get("DB_URL", "")), 13307), (urlsplit(env.get("VECTOR_DSN", "")), 15433))):
     raise SystemExit("Only use the local isolated test volumes")
-os.environ.update(env,QA_PROFILE='course',QA_DUAL_BGE='1',QA_DEEPSEEK_KBS='',COURSE_ONLINE='0', LANGCHAIN_TRACING_V2='false',LANGSMITH_TRACING='false')
+os.environ.update(env,QA_PROFILE='course',QA_DUAL_BGE='1',QA_COURSE_GENERATION='extract',COURSE_ONLINE='0', LANGCHAIN_TRACING_V2='false',LANGSMITH_TRACING='false')
 from backend.app.main import app
-from backend.app import config,accounts
+from backend.app import config
 from backend.app.services import course_search
 import asyncpg
 def main():
@@ -20,15 +20,12 @@ def main():
         print(c.get('/api/health').json(),flush=True)
         def login():
             creds=dict(username="qa"+secrets.token_hex(5),password=secrets.token_hex(18))
-            uid=c.post('/api/auth/register',json=creds).json()['data']['id']
+            assert c.post('/api/auth/register',json=creds).json()['code']=='200'
             token=c.post('/api/auth/login',json=creds).json()['data']['access_token']
-            return uid,{'token':token}
-        uid,h=login()
+            return {'token':token}
+        h=login()
         q={'kb_id':kb,'question':'ERR-3011 如何处理？'}
-        assert c.post('/api/chat',headers=h,json=q).json()['code']=='403'
-        async def grant(uid):
-            await accounts.Membership.create(account_id=uid,tenant="demo",kb_id=kb,permission="read")
-        c.portal.call(grant,uid)
+        assert kb in c.get('/api/auth/me',headers=h).json()['data']['kb_ids']
         def ask(q,sid=None,headers=h):
             r=c.post('/api/chat',headers=headers,json=dict(kb_id=kb,question=q,session_id=sid)).json()
             assert r['code']=='200',str(r)[:150]
@@ -46,7 +43,7 @@ def main():
                 assert len(vec)==125 and {(x["doc_id"],x["chunk_id"],x["dim"]) for x in vec}=={(x.doc_id,x.chunk_id,512) for x in docs}
             finally:await pg.close()
         c.portal.call(dbcheck)
-        print("DB, ACL & follow-up OK", flush=True)
+        print("DB, shared access & follow-up OK", flush=True)
         from scripts.check_enterprise import CASES
         tests=[(q,terms,None) for q,*terms in CASES]
         for doc in docs:
@@ -57,7 +54,7 @@ def main():
                       fields["指示灯"]+"灯"+fields["状态"]+"是什么意思？")
             tests.append((question,[doc.text],doc.location))
         assert len(tests)==90
-        _,other=login()
+        other=login()
         errors=[]
         for index,(q,terms,loc) in enumerate(tests,1):
             a=ask(q)

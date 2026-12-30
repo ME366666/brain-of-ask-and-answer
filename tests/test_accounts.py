@@ -25,8 +25,8 @@ def test_account_lifecycle(client, monkeypatch):
 
     first, second = signin(), signin()
     assert client.get(me, headers=first).json()["id"] == created.json()["id"]
-    assert client.get("/api/knowledge-bases", headers=first).json() == []
-    assert post("/api/chat", headers=first, json={"kb_id": "hr", "question": "申请"}).status_code == 403
+    assert {b["id"] for b in client.get("/api/knowledge-bases", headers=first).json()} == {"hr", "fixture", "enterprise"}
+    assert post("/api/chat", headers=first, json={"kb_id": "hr", "question": "申请"}).status_code == 200
     raw = first["Authorization"].split()[1]
     payload = jwt.decode(raw, accounts.SECRET, algorithms=["HS256"])
     expired = jwt.encode({**payload, "exp": 1}, accounts.SECRET, algorithm="HS256")

@@ -67,7 +67,6 @@ MAX_CALLS = 6
 # Bound to a numeric MySQL ID during course startup. SQLite uses its own ID.
 ENTERPRISE_ID = "enterprise"
 BGE_COURSE = COURSE and os.getenv("QA_DUAL_BGE") == "1"
-DEEPSEEK_KBS = set(filter(None, os.getenv("QA_DEEPSEEK_KBS", "").split(",")))
 DEMO_VECTORS = COURSE and os.getenv("COURSE_DEMO_VECTORS") == "1"
 DASH_ON = COURSE and not BGE_COURSE and os.getenv("COURSE_ONLINE") == "1"
 workspace = os.getenv("DASHSCOPE_WORKSPACE", "").strip() if COURSE else ""
@@ -78,8 +77,9 @@ EMBED_KEY = os.getenv("DASHSCOPE_API_KEY", "").strip() if DASH_ON else ""
 if DASH_ON and not EMBED_KEY:
     raise RuntimeError("Set DASHSCOPE_API_KEY before enabling course models")
 GENERATION = ("qwen" if DASH_ON else "extract") if COURSE else os.getenv("GENERATION_MODE", "auto")
-if BGE_COURSE and DEEPSEEK_KBS:
-    GENERATION = "deepseek"
+if BGE_COURSE:
+    # The dual-database launcher has a single generation setting for the whole catalog.
+    GENERATION = os.getenv("QA_COURSE_GENERATION", "auto")
 if GENERATION not in {"auto", "extract", "deepseek"} and not DASH_ON:
     raise RuntimeError("Invalid GENERATION_MODE")
 API_KEY = EMBED_KEY if DASH_ON else "" if GENERATION == "extract" else (os.getenv("DEEPSEEK_API_KEY", "").strip() or local_key())
@@ -88,22 +88,12 @@ if EVALUATION_TOKEN and EVALUATION_TOKEN == API_KEY:
 if GENERATION == "auto" or (BGE_COURSE and GENERATION == "deepseek" and not API_KEY):
     GENERATION = "deepseek" if API_KEY else "extract"
 MODEL = "qwen-plus" if DASH_ON else os.getenv("DEEPSEEK_MODEL", "deepseek-flash")
-def online_for(kb):
-    if GENERATION == "extract" or not kb:
-        return False
-    # Only an explicit global opt-in on the dual database profile covers future libraries.
-    if BGE_COURSE and DEEPSEEK_KBS == {"*"}:
-        return bool(API_KEY)
-    if kb == ENTERPRISE_ID:
-        return False
-    return not BGE_COURSE or (kb in DEEPSEEK_KBS and bool(API_KEY))
 
-
-ALL_KB = '__all__'
+ALL_KB = "__all__"
 
 
 def request_online(state):
-    return state.get("mode") != "extract" and all(online_for(k) for k in (state.get("scopes") or [state.get("kb_id")]))
+    return state.get("mode") != "extract" and GENERATION != "extract" and bool(API_KEY)
 
 
 MODEL_TIMEOUT = float(os.getenv("DEEPSEEK_TIMEOUT", "25"))

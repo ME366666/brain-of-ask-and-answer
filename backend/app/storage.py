@@ -4,7 +4,7 @@ from . import config
 from .services import course
 from fastapi import HTTPException
 from tortoise import Model, fields
-from tortoise.expressions import Subquery
+from tortoise.expressions import Q, Subquery
 from tortoise.transactions import in_transaction
 from .models.document import Feedback
 from .schemas import Ask, Identity, Result, Trace
@@ -32,8 +32,33 @@ class RunLog(Model):
     summary = fields.JSONField()
 
 
+# A shared conversation follows the tenant catalog as libraries are added.
+# Older installations stored all:<catalog hash>. Keep those conversations
+# available to their original owner, and recheck sources before reuse.
+SHARED_SCOPE = "all:shared"
+
+
+def catalog_scope(actor, prefix=""):
+    allowed = Q(**{prefix + "kb_id__in": actor.kb_ids})
+    if actor.kb_ids:
+        allowed |= Q(**{prefix + "kb_id__startswith": "all:"})
+    return allowed
+
+
 def owned(actor: Identity):
-    return Session.filter(tenant=actor.tenant_id, owner=actor.user_id, kb_id__in=actor.kb_ids)
+    return Session.filter(catalog_scope(actor), tenant=actor.tenant_id, owner=actor.user_id)
+
+
+def accessible_turns(actor: Identity, *, ops=False):
+    turns = Turn.filter(catalog_scope(actor, "session__"), session__tenant=actor.tenant_id)
+    return turns if ops else turns.filter(session__owner=actor.user_id)
+
+
+def source_current(actor, result, source):
+    kb = source["kb_id"]
+    hub = result.get("_hub_bases", {}).get(kb, result.get("_hub_base"))
+    return (source["tenant_id"] == actor.tenant_id and kb in actor.kb_ids
+            and hub == config.course_hub_id(actor.tenant_id, kb))
 
 
 async def load_session(actor: Identity, sid: str, *, lock=False):
@@ -55,7 +80,7 @@ async def delete_session(actor: Identity, sid: str):
         await session.delete()
 
 
-async def recent_context(sid: str, hub_base: str | None = None, *, online=False) -> str:
+async def recent_context(sid: str, hub_base: str | None = None, *, online=False, actor: Identity | None = None) -> str:
     """中断记录保留在时间线，但不占用四轮追问窗口。"""
     recent = []
     query = Turn.filter(session_id=sid)
@@ -67,6 +92,8 @@ async def recent_context(sid: str, hub_base: str | None = None, *, online=False)
                 continue
             # Do not forward a previous library's questions after a mapping change.
             if turn.result.get("_hub_base") != hub_base:
+                return history_context(recent)
+            if actor and any(not source_current(actor, turn.result, c) for c in turn.result.get("citations", ())):
                 return history_context(recent)
             # Offline questions must never become implicit input to an online request.
             if online and (turn.result.get("agent") or {}).get("mode", turn.result.get("_mode")) != config.GENERATION:
@@ -89,24 +116,33 @@ async def recent_context(sid: str, hub_base: str | None = None, *, online=False)
 
 
 async def prepare(actor: Identity, ask: Ask):
-    authorize(actor, ask.kb_id)
-    online = ask.mode != "extract" and config.online_for(ask.kb_id)
+    scopes = ()
+    stored_id = ask.kb_id
+    if ask.kb_id == config.ALL_KB:
+        if not actor.kb_ids:
+            raise HTTPException(403, "暂无可用资料，请联系管理员添加知识库")
+        scopes = tuple(sorted(set(actor.kb_ids)))
+        stored_id = SHARED_SCOPE
+    else:
+        authorize(actor, ask.kb_id)
+    online = config.request_online(dict(mode=ask.mode, scopes=scopes, kb_id=ask.kb_id))
     if ask.mode == "deepseek" and (not online or config.GENERATION != "deepseek" or not config.API_KEY):
-        raise HTTPException(409, "此知识库当前无法使用 DeepSeek，请切换到离线模式。")
+        raise HTTPException(409, "服务端未启用 DeepSeek，请切换到离线模式。")
     if ask.mode == "extract" and config.DASH_ON:
         raise HTTPException(409, "百炼检索环境不支持离线运行，请使用双库正式入口。")
     if ask.session_id:
         session = await load_session(actor, ask.session_id)
-        if session.kb_id != ask.kb_id:
+        if session.kb_id != stored_id and not (scopes and session.kb_id.startswith("all:")):
             raise HTTPException(409, "切换知识库后请新建会话")
     else:
         async with in_transaction():
             session = await Session.create(id=uuid.uuid4().hex, tenant=actor.tenant_id,
-                                           owner=actor.user_id, kb_id=ask.kb_id, title=ask.question[:40])
+                                           owner=actor.user_id, kb_id=stored_id, title=ask.question[:40])
             if config.COURSE:
                 await course.new_session(session)
-    previous = await recent_context(session.id, config.course_hub_id(actor.tenant_id, session.kb_id), online=online)
-    return dict(mode=config.GENERATION if online else "extract", managed_corpus=True, actor=actor, session_id=session.id, kb_id=session.kb_id,
+    previous = await recent_context(session.id, config.course_hub_id(actor.tenant_id, session.kb_id),
+                                    online=online, actor=actor)
+    return dict(mode=config.GENERATION if online else "extract", managed_corpus=True, actor=actor, session_id=session.id, kb_id=ask.kb_id, scopes=scopes,
                 request_id=uuid.uuid4().hex, question=ask.question, previous=previous,
                 rounds=0, used=0, reason="")
 
@@ -114,15 +150,19 @@ async def save(question: str, result: Result, summary: Trace):
     saved = result.model_dump()
     if not result.agent and summary:
         saved["_mode"] = summary.generation
-    if config.COURSE and result.citations:
-        first = result.citations[0]
-        hub_base = config.course_hub_id(first.tenant_id, first.kb_id)
-        if hub_base:
-            saved["_hub_base"] = hub_base
     async with in_transaction():
         # Another tab may have deleted this session during generation.
-        if not await Session.filter(id=result.session_id).select_for_update().first():
+        session = await Session.filter(id=result.session_id).select_for_update().first()
+        if not session:
             raise HTTPException(404, "会话已删除，请新建会话")
+        if config.COURSE and result.citations:
+            first = result.citations[0]
+            hub_base = config.course_hub_id(first.tenant_id, first.kb_id)
+            if session.kb_id.startswith("all:"):
+                saved["_hub_bases"] = {c.kb_id: config.course_hub_id(c.tenant_id, c.kb_id)
+                                       for c in result.citations}
+            elif hub_base:
+                saved["_hub_base"] = hub_base
         turn = await Turn.create(session_id=result.session_id, request_id=result.request_id,
                                  question=question, result=saved)
         await RunLog.create(turn=turn, summary=summary.model_dump())

@@ -75,6 +75,8 @@ class Result(DTO):
 class QAState(TypedDict, total=False):
     mode: str
     managed_corpus: bool
+    scopes: tuple[str, ...]
+    batches: list[SearchOut]
     rerank_enabled: bool
     actor: Identity
     request_id: str
@@ -161,7 +163,6 @@ class BaseCreate(DTO):
 
 class BaseInfo(BaseCreate):
     id: str
-    local_only: bool | None = None
 
 
 class BaseEdit(DTO):

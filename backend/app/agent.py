@@ -65,8 +65,8 @@ async def plan(w):
         "你好":"你好！想查哪项制度或资料？",
         "您好":"您好！请告诉我想查询的内容。",
         "谢谢":"不客气。需要核对细节时，可以点开回答下方的原文。",
-        "你是谁":"我是问答大脑，可以帮你在已授权的知识库中查找资料、核对条款。",
-        "你能做什么":"我可以查制度、定位故障、核算年假和差旅住宿费用。请先选择包含相应资料的知识库。"
+        "你是谁":"我是问答大脑，可以帮你查找资料、核对条款。",
+        "你能做什么":"我可以查制度、定位故障、核算年假和差旅住宿费用。直接输入问题即可。"
     }
     greeting = smalltalk.get(q["question"].strip(" ！!？?。"))
     if greeting:
@@ -76,7 +76,8 @@ async def plan(w):
     # documents as a fallback for a mapped knowledge base.
     if config.MODE == "local" or (config.MODE == "course" and not
             config.course_hub_id(q["actor"].tenant_id, q["kb_id"])):
-        if q["kb_id"] == config.ENTERPRISE_ID:
+        if (config.ENTERPRISE_ID in (q.get("scopes") or (q["kb_id"],))
+                and not config.course_hub_id(q["actor"].tenant_id, config.ENTERPRISE_ID)):
             w.stay = travel.parse(q["question"], q["previous"])
             if w.stay:
                 w.text = w.stay.prompt()
@@ -119,9 +120,83 @@ def queries(w, i):
     return [rewritten[:2000]]
 
 
+def calculate_stay(w, rows):
+    calculated = w.stay.calculate(rows)
+    if not calculated:
+        return w.finish("refused", REASONS["refused"])
+    w.stay_answer, evidence = calculated
+    w.batches[0] = (None, evidence)
+    w.exact.add(0)
+    return w.move("rerank", "已按城市类别、职级匹配住宿标准")
+
+
+async def across_libraries(w):
+    """Search each authorized corpus separately, then rank once per subquestion."""
+    from .services import library
+    req = w.request
+    actor = req["actor"]
+    tenant = actor.tenant_id
+    corpora = {}
+    for kb in req["scopes"]:
+        local = config.MODE == "local" or (config.BGE_COURSE and not config.course_hub_id(tenant, kb))
+        corpora[kb] = await library.rows(tenant, kb) if local else None
+
+    if w.stay:
+        return calculate_stay(w, corpora.get(config.ENTERPRISE_ID) or [])
+    if w.annual and any(corpora.values()):
+        rows = [row for group in corpora.values() if group for row in group]
+        w.batches = {i: (None, leave.select(rows, i)) for i in w.pending}
+        w.exact.update(w.pending)
+        return w.move("rerank", "已核对各库的年假条款")
+    w.annual = None
+    limit = asyncio.Semaphore(4)
+
+    async def search(kb, query, hypothesis):
+        request = SearchIn(request_id=req["request_id"], user_id=actor.user_id, tenant_id=tenant,
+                           kb_id=kb, query=query, top_k=req.get("top_k", 5))
+        async with limit:
+            if corpora[kb] is None:
+                return await retrieval.retrieve(request)
+            hits = await asyncio.to_thread(retrieval.local.search, request, corpora[kb], hypothesis=hypothesis)
+            return retrieval.validate_hits(request, hits)
+
+    w.batches = {}
+    for i in w.pending:
+        task = w.tasks[i]
+        exact, targets = [], []
+        for kb, rows in corpora.items():
+            selected = tables.lookup(task, rows, kb == config.ENTERPRISE_ID) if rows is not None else None
+            if selected is None:
+                targets.append(kb)
+            else:
+                exact.extend(tables.eligible(task, selected) if kb == config.ENTERPRISE_ID else selected)
+        if exact:
+            w.exact.add(i)
+            w.batches[i] = None, exact
+            continue
+        group = [q for q in queries(w, i) if (i, q) not in w.seen]
+        if not group or not targets:
+            continue
+        w.seen.update((i, q) for q in group)
+        hypothesis = ""
+        if config.RETRIEVAL_ENGINE == "bge" and config.HYDE_MODE == "qwen" and task in group and any(corpora[k] for k in targets):
+            from .ai import hyde
+            hypothesis = await asyncio.to_thread(hyde.hypothesis, task)
+        hits = await asyncio.gather(*(search(k, q, hypothesis if q == task else "")
+                                      for q in group for k in targets))
+        docs = retrieval.fused(hits)
+        docs = [c for c in docs if c.kb_id != config.ENTERPRISE_ID or tables.eligible(task, [c])]
+        # Local scores are normalized per library. Avoid boosting the first library.
+        w.batches[i] = hits, docs
+    count = sum(len(docs) for _, docs in w.batches.values())
+    w.move("rerank", f"检索资料 · {len(w.batches)} 项 · {count} 个候选片段")
+
+
 async def retrieve(w):
     w.rounds += 1
     req = w.request
+    if req.get("scopes"):
+        return await across_libraries(w)
     actor = req["actor"]
     from .services import library
     lookup = retrieval.retrieve
@@ -152,13 +227,7 @@ async def retrieve(w):
             or (config.MODE == "local" and (enterprise or lookup == library.search))):
         rows = await library.rows(actor.tenant_id, req["kb_id"])
     if w.stay:
-        calculated = w.stay.calculate(rows)
-        if not calculated:
-            return w.finish("refused", REASONS["refused"])
-        w.stay_answer, evidence = calculated
-        w.batches[0] = (None, evidence)
-        w.exact.add(0)
-        return w.move("rerank", "已按城市类别、职级匹配住宿标准")
+        return calculate_stay(w, rows)
     for i in w.pending:
         if rows is not None:
             if w.annual:
@@ -190,19 +259,20 @@ async def rerank(w):
             from .ai.course_models import rerank as remote_rerank
             chosen = await remote_rerank(w.tasks[i], docs)
         elif config.MODE == "mock":
-            chosen = retrieval.rerank(w.tasks[i], hits)
+            chosen = [c for batch in (hits if isinstance(hits, list) else [hits])
+                      for c in retrieval.rerank(w.tasks[i], batch)][:2]
         else:
-            chosen = await asyncio.to_thread(retrieval.local.rerank, w.tasks[i], docs, hits=hits, online=w.online)
+            chosen = await asyncio.to_thread(retrieval.local.rerank, w.tasks[i], docs, hits=None if isinstance(hits, list) else hits, online=w.online)
         if chosen:
             w.found[i] = chosen
             # Check for a contradictory copy even when the ranker retained only one source.
             if any(planning.conflicting([hit, c]) for hit in chosen for c in docs
-                   if c.doc_id != hit.doc_id):
+                   if (c.kb_id, c.doc_id) != (hit.kb_id, hit.doc_id)):
                 w.conflict = True
     unique = {}
     for i in range(len(w.tasks)):
         for c in w.found.get(i, []):
-            key = (c.doc_id, c.chunk_id)
+            key = (c.kb_id, c.doc_id, c.chunk_id)
             if unique.setdefault(key, c) != c:
                 w.conflict = True
     w.evidence = list(unique.values())

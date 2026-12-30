@@ -67,7 +67,6 @@ def main():
     from backend.app.main import app
     from backend.app import config
     from backend.app.services import course, course_search
-    from backend.app.accounts import Membership
     account = dict(username="smoke-" + uuid4().hex, password=secrets.token_urlsafe(32))
     kb = "207"
     with TestClient(app) as c:
@@ -79,10 +78,9 @@ def main():
         assert login["expires_in"] == 86400 and login["user"]["role"] == "USER"
         c.headers["token"] = login["access_token"]
         ask = {"kb_id": kb, "question": "年假提前几天申请？"}
-        assert c.post("/api/chat", json=ask).json()["code"] == "403"
+        assert kb in login["user"]["kb_ids"]
 
-        async def grant():
-            await Membership.create(account_id=uid, tenant="demo", kb_id=kb, permission="read")
+        async def check_vectors():
             docs = await course_search.chunks("demo", kb)
             pg = await asyncpg.connect(config.VECTOR_DSN)
             try:
@@ -93,7 +91,7 @@ def main():
             hits = await course_search.nearest(kb, seed, 5, docs, demo=config.DEMO_VECTORS)
             assert len(hits) == 5 and hits[0].score > .999
 
-        c.portal.call(grant)
+        c.portal.call(check_vectors)
         reply = c.post("/api/chat", json=ask)
         assert reply.status_code == 200, reply.text[:200]
         assert reply.json()["code"] == "200", reply.text[:140]

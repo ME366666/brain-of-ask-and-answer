@@ -18,8 +18,8 @@ async def recheck(state, auth, result):
     if (actor.user_id, actor.tenant_id) != (original.user_id, original.tenant_id):
         raise HTTPException(403, "账号已变更")
     scopes = set(state.get("scopes") or [state["kb_id"]])
-    if state.get("scopes") and scopes != set(actor.kb_ids):
-        raise HTTPException(403, "授权范围已变化，请重新提问")
+    if state.get("scopes") and not scopes.issubset(actor.kb_ids):
+        raise HTTPException(403, "资料已停用，请重新提问")
     if not state.get("scopes"):
         authorize(actor, state["kb_id"])
     for kb in {c.kb_id for c in result.citations}:

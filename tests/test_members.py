@@ -1,56 +1,70 @@
-from functools import partial
+"""The catalog is tenant-wide. Reading never implies administrative privileges."""
+from backend.app import accounts, config
+from backend.app.main import app
 
-from backend.app.accounts import Account, Membership
 
-
-def test_memberships(client):
+def test_shared_catalog_without_member_routes(client):
     def signup(name):
         body = {"username": name, "password": "test-password"}
         uid = client.post("/api/auth/register", json=body).json()["id"]
         token = client.post("/api/auth/login", json=body).json()["access_token"]
         return uid, {"Authorization": "Bearer " + token}
 
-    async def update(uid, **changes):
-        await Account.filter(id=uid).update(**changes)
+    aid, admin = signup("catalog-admin")
+    uid, employee = signup("catalog-employee")
+    oid, other = signup("other-tenant")
 
-    aid, admin = signup("library-admin")
-    uid, reader = signup("library-reader")
-    mid, manager = signup("library-manager")
-    oid, _ = signup("outside")
-    client.portal.call(partial(update, aid, role="admin"))
-    client.portal.call(partial(update, oid, tenant="other"))
-    base = "/api/knowledge-bases"
-    path = base + "/hr/members/"
-    read = {"permission": "read"}
-    assert client.put(path + uid, headers=reader, json=read).status_code == 403
-    assert client.put(path + oid, headers=admin, json=read).status_code == 404
-    assert client.put(base + "/sandbox/members/" + uid, headers=admin, json=read).status_code == 404
-    assert client.put(path + mid, headers=admin, json={"permission": "manage"}).status_code == 422
+    async def setup():
+        await accounts.Account.filter(id=aid).update(role="admin")
+        await accounts.Account.filter(id=uid).update(kb_ids=["sandbox"])
+        await accounts.Account.filter(id=oid).update(tenant="other")
 
-    # Old management grants retain read access but cannot substitute for the admin role.
-    async def legacy_grant():
-        await Membership.create(account_id=mid, tenant="demo", kb_id="hr", permission="manage")
+    client.portal.call(setup)
+    root = "/api/knowledge-bases"
+    assert not any("/members/" in path for path in app.openapi()["paths"])
+    assert client.get("/api/auth/me", headers=other).json()["kb_ids"] == ["sandbox"]
+    assert client.get("/api/auth/me", headers=employee).json()["kb_ids"] == ["enterprise", "fixture", "hr"]
+    assert client.get(root + "/hr/documents", headers=employee).status_code == 403
+    assert client.post(root + "/hr/documents", headers=employee, files={"file": ("doc.txt", b"test")}).status_code == 403
 
-    client.portal.call(legacy_grant)
-    assert client.get("/api/chat/access", headers=manager).json()["ready"]
-    assert client.get(base + "/hr/documents", headers=manager).status_code == 403
-    assert client.post(base + "/hr/documents", headers=manager, files={"file": ("doc.txt", b"test")}).status_code == 403
-    assert client.put(path + uid, headers=manager, json=read).status_code == 403
-    for _ in range(2):
-        assert client.put(path + uid, headers=admin, json=read).status_code == 200
-    assert client.get("/api/auth/me", headers=reader).json()["kb_ids"] == ["hr"]
-    assert client.get(base, headers=reader).json()[0]["id"] == "hr"
-    assert client.delete(path + mid, headers=reader).status_code == 403
-    body = {"question": "年假怎么请", "kb_id": "hr"}
-    result = client.post("/api/chat", headers=reader, json=body).json()
-    history = "/api/sessions/" + result["session_id"] + "/messages"
-    cite = "/api/citations/" + result["request_id"] + "/1"
-    for url in (history, cite):
-        assert client.get(url, headers=reader).status_code == 200
-    assert client.delete(path + uid, headers=manager).status_code == 403
-    assert client.delete(path + uid, headers=admin).status_code == 204
-    assert client.get(base, headers=reader).json() == []
-    for url in (history, cite):
-        assert client.get(url, headers=reader).status_code == 404
-    for url in ("/api/chat", "/api/chat/stream"):
-        assert client.post(url, headers=reader, json=body).status_code == 403
+    question = dict(kb_id="__all__", mode="extract", question="年假提前几天申请？")
+    sid = client.post("/api/chat", json=question, headers=employee).json()["session_id"]
+    from backend.app.storage import Session
+
+    async def legacy():
+        await Session.filter(id=sid).update(kb_id="all:" + "0" * 64)
+
+    client.portal.call(legacy)
+    item = client.post(root, headers=admin, json={"name": "自动共享"}).json()
+    kb = item["id"]
+    assert kb in client.get("/api/auth/me", headers=employee).json()["kb_ids"]
+    assert kb not in client.get("/api/auth/me", headers=other).json()["kb_ids"]
+    followup = client.post("/api/chat", json=dict(question, session_id=sid), headers=employee)
+    assert followup.json()["session_id"] == sid
+    assert client.get("/api/sessions/" + sid + "/messages", headers=admin).status_code == 404
+    _, newcomer = signup("catalog-newcomer")
+    assert kb in client.get("/api/auth/me", headers=newcomer).json()["kb_ids"]
+    path = f"{root}/{kb}"
+    assert client.delete(path, headers=employee).status_code == 403
+    assert client.delete(path, headers=admin).status_code == 204
+    assert kb not in client.get("/api/auth/me", headers=newcomer).json()["kb_ids"]
+
+
+def test_course_enabled_catalog_intersection(client, monkeypatch):
+    from backend.app.models.knowledge_base import KnowledgeBase
+    from backend.app.services import course, knowledge_bases
+
+    async def catalog():
+        return [{"id": 100}, {"id": 101}, {"id": 103}]
+
+    async def seed():
+        for key in ("100", "101", "102", "103"):
+            await KnowledgeBase.create(id=key, name=key, tenant="other" if key == "101" else "demo",
+                                       description="", created_by="1")
+        await KnowledgeBase.filter(id="103").update(retired_at=course.now())
+
+    client.portal.call(seed)
+    monkeypatch.setattr(config, "COURSE", True)
+    monkeypatch.setattr(knowledge_bases, "BUILTINS", {})
+    monkeypatch.setattr(course, "catalog", catalog)
+    assert client.portal.call(knowledge_bases.shared_ids, "demo") == ["100"]

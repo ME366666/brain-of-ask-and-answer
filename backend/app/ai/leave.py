@@ -159,7 +159,8 @@ def summary(req, evidence):
             return "当前条款无法确定该工龄对应的天数。"
         return f"累计工龄 {req.work} 年，按法定年休假条款可休 {base} 天 [1]。如需合计福利年假，请补充本公司司龄。"
     bonus = bands(evidence[-1].text, 1)
-    if not statutory or not bonus or evidence[0].doc_id != evidence[-1].doc_id:
+    if not statutory or not bonus or (
+            evidence[0].kb_id, evidence[0].doc_id) != (evidence[-1].kb_id, evidence[-1].doc_id):
         return "已找到相关条款，但无法确认两项额度是否适用同一套规则，暂不合计。"
     extra = value(bonus, req.service if req.service is not None else req.work)
     if base is None or extra is None:

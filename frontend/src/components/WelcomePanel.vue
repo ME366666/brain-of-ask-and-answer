@@ -28,10 +28,10 @@ watch(() => props.samples, () => { offset.value = 0 })
   <div :class="empty ? 'welcome' : 'dock'">
     <div v-if="empty" class="hello">
       <PixelBot />
-      <h1>{{ ready ? '今天想了解什么？' : '暂未开通问答权限' }}</h1>
+      <h1>{{ ready ? '今天想了解什么？' : '暂无可查询的资料' }}</h1>
       <template v-if="!ready">
-        <p>请联系管理员开通权限。你可以在「设置」中复制账号 ID。</p>
-        <button class="link" @click="emit('refresh')"><RefreshCw :size="15"/>刷新权限</button>
+        <p>管理员添加资料后，你就可以直接提问。</p>
+        <button class="link" @click="emit('refresh')"><RefreshCw :size="15"/>刷新资料</button>
       </template>
     </div>
     <slot />

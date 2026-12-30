@@ -14,7 +14,7 @@ function choose(mode) {
 }
 watch(() => props.busy, () => { details.value = false })
 const notice = computed(() => {
-  if (props.mode === 'deepseek') return '问题和命中片段可能发送至 DeepSeek 并计费，请勿提交受限资料'
+  if (props.mode === 'deepseek') return '问题和相关资料片段会发送至 DeepSeek，可能产生费用'
   if (props.health?.generation === 'qwen') return '问题和候选片段将发往百炼，请勿输入敏感信息'
   return ''
 })
@@ -44,7 +44,7 @@ defineExpose({focus: () => area.value?.focus()})
     </div>
     <form class="prompt" @submit.prevent="send">
       <textarea ref="area" v-model="input" maxlength="1000" rows="1" aria-label="输入问题"
-        :placeholder="ready ? '输入你的问题…' : '开通权限后即可提问'"
+        :placeholder="ready ? '输入你的问题…' : '添加资料后即可提问'"
         :disabled="!ready" @keydown.enter.exact="e=>{if(!e.isComposing){e.preventDefault();send()}}" />
       <div class="prompt-tools">
         <div class="model" ref="info" @keydown.esc="details=false" @focusout="e=>{if(!info?.contains(e.relatedTarget)) details=false}">
@@ -58,7 +58,7 @@ defineExpose({focus: () => area.value?.focus()})
               <button type="button" class="mode-option" :aria-pressed="mode==='deepseek'"
                 :disabled="!online" @click="choose('deepseek')">
                 <Cloud :size="17"/><span>DeepSeek Flash<small>{{online ? '在线规划、生成与复核' :
-                  health?.deepseek_available ? '部分资料仅允许离线处理' : '服务端未启用或未配置密钥'}}</small></span>
+                  '服务端未启用或未配置密钥'}}</small></span>
                 <Check v-if="mode==='deepseek'" :size="16"/>
               </button>
               <button type="button" class="mode-option" :aria-pressed="mode==='extract'" @click="choose('extract')">

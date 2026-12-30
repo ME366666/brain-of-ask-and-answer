@@ -41,7 +41,7 @@ async function submit() {
     <form class="card" @submit.prevent="submit">
       <PixelBot />
       <h1>创建账号</h1>
-      <p class="lead">注册后，请联系管理员开通问答权限。</p>
+      <p class="lead">注册后即可提问，自动检索全部共享资料。</p>
       <label>用户名
         <input v-model="username" autocomplete="username" maxlength="64" placeholder="2–64 个字符，忽略大小写" />
       </label>

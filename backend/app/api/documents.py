@@ -2,9 +2,16 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, U
 
 from .. import config
 from ..services import library
-from .members import manager
+from ..services.knowledge_bases import BUILTINS, active
+from .users import admin
 
 router = APIRouter(prefix="/api/knowledge-bases/{kb_id}/documents", tags=["文档管理"])
+
+
+async def manager(kb_id: str, actor=Depends(admin)):
+    if kb_id not in BUILTINS.get(actor.tenant, ()) and not await active(actor.tenant).filter(id=kb_id).exists():
+        raise HTTPException(404, "知识库不存在")
+    return actor
 
 
 async def local_manager(kb_id: str, actor=Depends(manager)):
@@ -46,21 +53,29 @@ async def quality(kb_id: str, actor=Depends(local_manager)):
     """Aggregate per-library activity without exposing individual questions or accounts."""
     import re
     from collections import Counter
+    from tortoise.expressions import Q
     from ..storage import Turn
     from ..models.document import Feedback
 
     docs = await library.inventory(actor.tenant, kb_id)
     chunks = await library.rows(actor.tenant, kb_id)
     copies = Counter("".join(c.text.split()) for c in chunks if len(c.text.strip()) >= 20)
-    recent = await Turn.filter(session__tenant=actor.tenant, session__kb_id=kb_id).order_by(
-        "-id").limit(200).values("question", "result", "request_id")
+    recent = await Turn.filter(
+        Q(session__kb_id=kb_id) | Q(session__kb_id__startswith="all:"),
+        session__tenant=actor.tenant,
+    ).order_by("-id").limit(200).values("question", "result", "request_id", "session__kb_id")
     hidden = await library.removed(actor.tenant, kb_id)
     counts, gaps, times, ids = Counter(), Counter(), [], []
     for item in recent:
-        result = library.redacted(item["result"], hidden)
+        sources = [c for c in item["result"]["citations"] if c["kb_id"] == kb_id]
+        if item["session__kb_id"] != kb_id and not sources:
+            continue
+        if any(c["doc_id"] in hidden for c in sources):
+            continue
+        result = item["result"]
         info = result.get("agent") or {}
         outcome = info.get("outcome") or result["status"]
-        if outcome == "guide" or result != item["result"]:
+        if outcome == "guide":
             continue
         counts[outcome] += 1
         ids.append(item["request_id"])
