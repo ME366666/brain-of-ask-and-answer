@@ -1,6 +1,6 @@
 """B 负责的检索表达。扩展文本仅用于召回，不进入回答和引用。"""
 import re
-from . import leave, tables
+from . import dialogue, leave, tables
 
 
 def scenario(question: str) -> str:
@@ -48,7 +48,16 @@ def applicant(previous: str):
 
 def resolve(question: str, previous: str) -> str:
     """明确替换人群时沿用原问。其他追问仅补足可确定的话题和人群。"""
+    intent, question = dialogue.route(question)
+    if previous and intent in ("explain", "brief"):
+        return previous
     if previous:
+        related = dialogue.related(question, previous)
+        if related != question:
+            person = applicant(previous)
+            return (person[0] if person else "") + related
+        if re.search("请假|请.{1,6}天假", question) and re.search("谁|审批|批准",question):
+            return question
         follow = leave.context(question, previous)
         if follow == question:
             follow = tables.context(question, previous)
@@ -85,7 +94,7 @@ def history_context(turns):
         if turn.result["status"] == "interrupted":
             continue
         report = turn.result.get("agent") or {}
-        if report.get("outcome") == "guide":
+        if report.get("outcome") == "guide" or dialogue.route(turn.question)[0] in ("hello", "thanks", "help"):
             continue
         previous = (report.get("conditions") or resolve(turn.question, previous)) if turn.result["status"] == "answered" else ""
     return previous

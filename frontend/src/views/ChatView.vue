@@ -70,7 +70,7 @@ async function showUsage() {
   try { usage.value = await get('agent/usage') }
   catch(e) { stats.value?.close(); await handleError(e) }
 }
-const steps = {plan:'规划任务',assess:'判断证据',rewrite:'理解问题',retrieve:'检索资料',rerank:'筛选条款',generate:'整理答复',verify:'核对原文',fallback:'检查可答范围'}
+const steps = {plan:'规划任务',assess:'判断证据',rewrite:'理解问题',retrieve:'检索资料',rerank:'筛选条款',generate:'整理答复',verify:'核对原文',enhance:'整理在线答复',fallback:'检查可答范围'}
 const scroll = () => nextTick(() => { if (feed.value) feed.value.scrollTop = feed.value.scrollHeight })
 
 async function allSessions() {

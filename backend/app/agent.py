@@ -9,7 +9,7 @@ from langgraph.graph import END, START, StateGraph
 
 from . import config, deepseek, generation, planning, retrieval, validation
 from .ai.queries import variants
-from .ai import tables, leave, travel
+from .ai import tables, leave, travel, dialogue, focus
 from .graph import REASONS
 from .schemas import AgentReport, Result, SearchIn, Step
 
@@ -20,6 +20,8 @@ class Work:
     online: bool
     budget: deepseek.TokenBudget = field(default_factory=deepseek.TokenBudget)
     text: str = ""
+    style: str = "direct"
+    intro: str = ""
     tasks: list = field(default_factory=list)
     pending: list = field(default_factory=list)
     found: dict = field(default_factory=dict)
@@ -43,6 +45,12 @@ class Work:
     annual: leave.Request | None = None
     exact: set = field(default_factory=set)
 
+    @property
+    def model_led(self):
+        # The interactive DeepSeek selector keeps a verified local baseline.
+        # Unspecified API mode retains the provider-led planning contract.
+        return self.online and not self.request.get("enhance")
+
     def move(self, target, detail):
         self.next, self.detail = target, detail
 
@@ -61,36 +69,60 @@ class Work:
 
 async def plan(w):
     q = w.request
-    smalltalk = {
-        "你好":"你好！想查哪项制度或资料？",
-        "您好":"您好！请告诉我想查询的内容。",
-        "谢谢":"不客气。需要核对细节时，可以点开回答下方的原文。",
-        "你是谁":"我是知澜，可以帮你查找资料、核对条款。",
-        "你能做什么":"我可以查制度、定位故障、核算年假和差旅住宿费用。直接输入问题即可。"
-    }
-    greeting = smalltalk.get(q["question"].strip(" ！!？?。"))
-    if greeting:
-        return w.finish("answered", greeting, "guide")
-    w.text, ambiguous = planning.understand(q["question"], q["previous"])
+    intent, question, w.intro = dialogue.split_turn(q["question"])
+    if intent in ("brief", "explain") and q.get("guide_topic") == "help":
+        w.finish("answered", dialogue.fallback("help_"+intent, "", True), "guide")
+        w.detail = "说明助手能力"
+        return
+    previous = q["previous"]
+    if intent in ("hello", "thanks", "help"):
+        subject = dialogue.topic(previous)
+        again = q.get("after_guide", False)
+        reply = dialogue.fallback(intent, subject, again)
+        failure = ""
+        if w.online:
+            try:
+                generated = await deepseek.socialize(question, intent, subject, again, w.budget)
+                if dialogue.safe_chat(generated, subject):
+                    reply = generated
+                else:
+                    failure = "model_protocol"
+            except deepseek.ModelFailure as exc:
+                failure = str(exc)
+        w.finish("answered", reply, "guide", failure)
+        w.detail = "对话引导 · " + ("在线回复未通过检查或不可用，使用本地引导" if failure else
+                                 "自然交流，不涉及制度判断" if w.online else "本地引导")
+        return
+    if intent in ("explain","brief") and not previous:
+        return w.finish("refused", "你想核对哪件事？请告诉我具体问题。", "clarify")
+    w.text, ambiguous = planning.understand(question, previous)
+    if intent in ("explain","brief"):
+        w.style = intent
+    elif previous and dialogue.clean(w.text) == dialogue.clean(previous):
+        w.style = "explain"
     # Keep remote libraries on their own retrieval path. Never read local
     # documents as a fallback for a mapped knowledge base.
     if config.MODE == "local" or (config.MODE == "course" and not
             config.course_hub_id(q["actor"].tenant_id, q["kb_id"])):
         if (config.ENTERPRISE_ID in (q.get("scopes") or (q["kb_id"],))
                 and not config.course_hub_id(q["actor"].tenant_id, config.ENTERPRISE_ID)):
-            w.stay = travel.parse(q["question"], q["previous"])
+            w.stay = travel.parse(previous) if intent in ("brief","explain") else travel.parse(question, previous)
             if w.stay:
                 w.text = w.stay.prompt()
                 w.tasks = [w.text]
                 w.pending = [0]
                 return w.move("retrieve", "核对住宿标准 · " + w.text)
-        w.annual = leave.parse(w.text, q["question"])
+        w.annual = leave.parse(w.text, w.text if intent in ("brief","explain") else question)
+    if w.model_led and not w.annual and previous and not ambiguous and w.text == question and w.style == "direct":
+        w.text, ambiguous = await planning.contextualize(question, previous, w.budget)
+        if ambiguous:
+            return w.finish("refused", "你指的是上面哪一项？请补充具体的对象或条件。", "clarify")
     if ambiguous:
         return w.clarify()
     if w.annual:
         w.tasks = list(leave.TASKS[:1] if w.annual.statutory_only else leave.TASKS)
     else:
-        w.tasks = await planning.planner.ainvoke((w.text, w.online, w.budget))
+        w.tasks = await planning.planner.ainvoke((w.text, w.model_led, w.budget))
     if not w.tasks:
         return w.clarify()
     w.pending = list(range(len(w.tasks)))
@@ -262,7 +294,7 @@ async def rerank(w):
             chosen = [c for batch in (hits if isinstance(hits, list) else [hits])
                       for c in retrieval.rerank(w.tasks[i], batch)][:2]
         else:
-            chosen = await asyncio.to_thread(retrieval.local.rerank, w.tasks[i], docs, hits=None if isinstance(hits, list) else hits, online=w.online)
+            chosen = await asyncio.to_thread(retrieval.local.rerank, w.tasks[i], docs, hits=None if isinstance(hits, list) else hits, online=w.model_led)
         if chosen:
             w.found[i] = chosen
             # Check for a contradictory copy even when the ranker retained only one source.
@@ -288,7 +320,7 @@ async def assess(w):
             w.pending = list(range(len(w.tasks)))
             return w.move("retrieve", "发现数值不一致，补查版本与适用范围")
         return w.finish("refused", "资料中的规定存在冲突，尚不能确认适用版本，请核对生效日期。", "conflict")
-    if w.online and not w.stay and not w.annual and (missing or len(w.tasks)>1 or len(w.evidence)>1) and w.budget.calls < config.MAX_CALLS-2:
+    if w.model_led and not w.stay and not w.annual and (missing or len(w.tasks)>1 or len(w.evidence)>1) and w.budget.calls < config.MAX_CALLS-2:
         review = await planning.decide(planning.Review, planning.REVIEW, {
             "tasks": w.tasks, "round": w.rounds,
             "evidence": {str(i+1):[c.text[:500] for c in docs] for i, docs in w.found.items()}
@@ -304,6 +336,20 @@ async def assess(w):
             if review.action == "conflict":
                 w.conflict = True
             w.hint = review.query.strip()
+    # Try model-based reference resolution only if local lookup found nothing.
+    # It may classify the link to a previous online turn, never supply a fact.
+    if (w.online and not w.model_led and not w.evidence and not w.exact and not w.annual
+            and w.rounds == 1 and len(w.tasks) == 1 and w.text == w.request["question"]
+            and w.request["previous"] and w.batches):
+        try:
+            async with asyncio.timeout(5):
+                resolved, unclear = await planning.contextualize(w.text, w.request["previous"], w.budget)
+        except (deepseek.ModelFailure, TimeoutError, OSError, ValueError, httpx.HTTPError):
+            pass  # Keep the remaining local retries.
+        else:
+            if not unclear and resolved != w.text:
+                w.text = w.tasks[0] = resolved
+                w.hint = resolved
     if missing:
         w.pending = [i for i in missing if i not in w.exact]
         if w.rounds < config.MAX_ROUNDS and w.pending and w.batches:
@@ -320,14 +366,17 @@ async def assess(w):
 
 
 async def generate(w):
-    if w.online and not w.stay and not w.annual:
+    if w.model_led and not w.stay and not w.annual:
         if w.budget.calls > config.MAX_CALLS-2:
             raise deepseek.ModelFailure("budget")
         prompt = w.text if not w.pending else "仅回答有证据的问题：" + "；".join(
             t for i,t in enumerate(w.tasks) if i not in w.pending)
         if w.corrected:
             prompt += "（重新严格核对数字、人群和逐字引文，逐项作答。）"
-        w.claims = await deepseek.draft(prompt, w.evidence, w.budget)
+        if w.style == "direct":
+            w.claims = await deepseek.draft(prompt, w.evidence, w.budget)
+        else:
+            w.claims = await deepseek.draft(prompt, w.evidence, w.budget, w.style)
     else:
         w.draft = await generation.chain.ainvoke(w.evidence)
         if len(w.draft) > config.TOTAL_LIMIT:
@@ -340,7 +389,7 @@ async def generate(w):
 
 
 async def verify(w):
-    if w.online and not w.stay and not w.annual:
+    if w.model_led and not w.stay and not w.annual:
         passed = generation.grounded(w.claims, w.evidence)
         if passed:
             question = "；".join(t for i,t in enumerate(w.tasks) if i not in w.pending)
@@ -355,15 +404,79 @@ async def verify(w):
         if not validation.supported(w.draft, w.evidence):
             return w.finish("refused", REASONS["refused"])
         answer = w.stay_answer or w.draft
+        if not w.annual and not w.stay and not w.pending and len(w.evidence) == len(w.tasks) == 1:
+            source = w.evidence[0]
+            span = focus.select(w.text, source.text, int(w.style == "explain"))
+            if w.style == "explain" and "审批权限" not in source.text:
+                span = f"依据是《{source.title}》{source.location}：{span or source.text}"
+            if span and len(span) + len(answer) + 6 <= config.TOTAL_LIMIT:
+                answer = span + " [1]\n\n" + answer
         if w.annual and not w.pending:
             # Only add trusted arithmetic after the exact citations have passed
             # verification. Model output is never allowed to invent a total.
             answer = leave.summary(w.annual, w.evidence) + "\n\n" + answer
             if len(answer) > config.TOTAL_LIMIT:
                 raise deepseek.ModelFailure("budget")
+    missing_note = ""
     if w.pending:
-        answer += "\n尚无充分依据的部分：" + "、".join(w.tasks[i] for i in w.pending)
+        missing_note = "\n尚无充分依据的部分：" + "、".join(w.tasks[i] for i in w.pending)
+    if not w.model_led and not w.annual and not w.stay and len(w.tasks) > 1:
+        lines = []
+        for i, task in enumerate(w.tasks):
+            if i in w.pending:
+                continue
+            docs = w.found.get(i, [])
+            if len(docs) != 1:
+                break
+            span = focus.select(task, docs[0].text, int(w.style == "explain"))
+            if span and w.style == "explain" and "审批权限" not in docs[0].text:
+                span = f"依据是《{docs[0].title}》{docs[0].location}：{span}"
+            if not span:
+                break
+            lines.append(f"{span} [{w.evidence.index(docs[0])+1}]")
+        summary = "\n".join(lines) + missing_note
+        if lines and len(lines) == len(w.tasks)-len(w.pending) and len(summary)+len(answer)+2 <= config.TOTAL_LIMIT:
+            answer = summary + "\n\n" + answer
+            missing_note = ""
+    answer += missing_note
     w.finish("answered", answer, "partial" if w.pending else "answered")
+
+    # A computed approval range explains the result better than a paraphrase
+    # of a single table row. Keep the verified comparison for these follow-ups.
+    if (w.style in ("brief", "explain") and not w.pending and len(w.tasks) == len(w.evidence) == 1
+            and "审批权限" in w.evidence[0].text and focus.select(w.text, w.evidence[0].text)):
+        w.detail = "已按请假天数核对审批范围"
+        return
+    if w.online and not w.model_led and not (w.pending or w.stay or w.annual):
+        w.move("enhance", "已核对原文，保留本地答案")
+
+
+async def enhance(w):
+    # Commit the rewrite and its renumbered citations together, only after both checks.
+    w.move(END, "已采用本地核对结果 · 在线答复未通过完整性核对")
+    question = "；".join(w.tasks)
+    try:
+        async with asyncio.timeout(18):
+            excerpts = [focus.excerpt(t, c.text) for t, c in zip(w.tasks, w.evidence)]
+            if (len(w.evidence) == len(w.tasks) and all(excerpts)
+                    and all(w.found[i] == [doc] for i, doc in enumerate(w.evidence))):
+                claims = await deepseek.polish(question, excerpts, w.budget, w.style)
+            elif w.style == "direct":
+                claims = await deepseek.draft(question, w.evidence, w.budget)
+            else:
+                claims = await deepseek.draft(question, w.evidence, w.budget, w.style)
+            if not generation.grounded(claims, w.evidence):
+                return
+            if not generation.covers_tasks(claims, w.tasks, w.found, w.evidence):
+                return
+            answer, sources = generation.render(claims, w.evidence)
+            if len(answer) > config.TOTAL_LIMIT or not await deepseek.audit(question, claims, w.evidence, w.budget):
+                return
+    except (deepseek.ModelFailure, TimeoutError, OSError, ValueError, httpx.HTTPError) as exc:
+        w.failure = str(exc) if isinstance(exc, deepseek.ModelFailure) else "model_unavailable"
+        return w.move(END, "已采用本地核对结果 · 在线服务暂不可用")
+    w.answer, w.evidence = answer, sources
+    w.move(END, "在线答复已逐项核对原文和引用")
 
 
 def node(fn):
@@ -389,7 +502,7 @@ def compile_agent():
     g = StateGraph(dict)
     g.add_edge(START, "plan")
     for fn, targets in [(plan, ["retrieve"]), (retrieve, ["rerank"]), (rerank, ["assess"]),
-                        (assess, ["retrieve", "generate"]), (generate, ["verify"]), (verify, ["generate"])]:
+                        (assess, ["retrieve", "generate"]), (generate, ["verify"]), (verify, ["generate", "enhance"]), (enhance, [])]:
         g.add_node(fn.__name__, node(fn))
         g.add_conditional_edges(fn.__name__, lambda s: s["work"].next, targets + [END])
     return g.compile()
@@ -415,6 +528,8 @@ async def execute(initial, record):
                          mode=config.GENERATION if w.online else "extract", outcome=w.outcome)
     if w.stay and w.status == "answered":
         report.conditions = w.stay.prompt()
+    if w.intro and w.status in ("answered", "refused") and len(w.answer)+len(w.intro)+1 <= config.TOTAL_LIMIT:
+        w.answer = w.intro + " " + w.answer
     result = Result(**ids, status=w.status, answer=w.answer, citations=w.evidence,
                     rounds=w.rounds, trace=[s.node for s in steps], agent=report)
     if record is not None:

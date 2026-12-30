@@ -10,7 +10,7 @@ from .models.document import Feedback
 from .schemas import Ask, Identity, Result, Trace
 from .identity import authorize
 from .ai.queries import history_context
-from .ai import leave
+from .ai import leave, dialogue
 
 class Session(Model):
     id = fields.CharField(max_length=32, primary_key=True)
@@ -80,7 +80,7 @@ async def delete_session(actor: Identity, sid: str):
         await session.delete()
 
 
-async def recent_context(sid: str, hub_base: str | None = None, *, online=False, actor: Identity | None = None) -> str:
+async def recent_context(sid: str, hub_base: str | None = None, *, online=False, actor: Identity | None = None, hints=None) -> str:
     """中断记录保留在时间线，但不占用四轮追问窗口。"""
     recent = []
     query = Turn.filter(session_id=sid)
@@ -106,6 +106,12 @@ async def recent_context(sid: str, hub_base: str | None = None, *, online=False,
                     if days:
                         return f"请假{days[1]}天"
                 return history_context(recent)
+            if hints is not None and not recent:
+                hints["after_guide"] = (turn.result.get("agent") or {}).get("outcome") == "guide"
+            if hints is not None and "guide_topic" not in hints:
+                kind = dialogue.route(turn.question)[0]
+                if kind not in ("explain", "brief"):
+                    hints["guide_topic"] = kind if (turn.result.get("agent") or {}).get("outcome") == "guide" else ""
             recent.append(turn)
             if len(recent) == 4:
                 break
@@ -140,10 +146,11 @@ async def prepare(actor: Identity, ask: Ask):
                                            owner=actor.user_id, kb_id=stored_id, title=ask.question[:40])
             if config.COURSE:
                 await course.new_session(session)
+    hints = {}
     previous = await recent_context(session.id, config.course_hub_id(actor.tenant_id, session.kb_id),
-                                    online=online, actor=actor)
+                                    online=online, actor=actor, hints=hints)
     return dict(mode=config.GENERATION if online else "extract", managed_corpus=True, actor=actor, session_id=session.id, kb_id=ask.kb_id, scopes=scopes,
-                request_id=uuid.uuid4().hex, question=ask.question, previous=previous,
+                request_id=uuid.uuid4().hex, question=ask.question, previous=previous, enhance=ask.mode == "deepseek", **hints,
                 rounds=0, used=0, reason="")
 
 async def save(question: str, result: Result, summary: Trace):
