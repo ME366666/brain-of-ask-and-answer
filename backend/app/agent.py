@@ -92,9 +92,65 @@ def queries(w, i):
     return [rewritten[:2000]]
 
 
+async def across_libraries(w):
+    """Search each authorized corpus separately, then rank once per subquestion."""
+    from .services import library
+    req = w.request
+    actor = req["actor"]
+    tenant = actor.tenant_id
+    corpora = {}
+    for kb in req["scopes"]:
+        local = config.MODE == "local" or (config.BGE_COURSE and not config.course_hub_id(tenant, kb))
+        corpora[kb] = await library.rows(tenant, kb) if local else None
+
+    limit = asyncio.Semaphore(4)
+
+    async def search(kb, query, hypothesis):
+        request = SearchIn(request_id=req["request_id"], user_id=actor.user_id, tenant_id=tenant,
+                           kb_id=kb, query=query, top_k=req.get("top_k", 5))
+        async with limit:
+            if corpora[kb] is None:
+                return await retrieval.retrieve(request)
+            hits = await asyncio.to_thread(retrieval.local.search, request, corpora[kb], hypothesis=hypothesis)
+            return retrieval.validate_hits(request, hits)
+
+    w.batches = {}
+    for i in w.pending:
+        task = w.tasks[i]
+        exact, targets = [], []
+        for kb, rows in corpora.items():
+            selected = tables.lookup(task, rows, kb == config.ENTERPRISE_ID) if rows is not None else None
+            if selected is None:
+                targets.append(kb)
+            else:
+                exact.extend(tables.eligible(task, selected) if kb == config.ENTERPRISE_ID else selected)
+        if exact:
+            w.exact.add(i)
+            w.batches[i] = None, exact
+            continue
+        group = [q for q in queries(w, i) if (i, q) not in w.seen]
+        if not group or not targets:
+            continue
+        w.seen.update((i, q) for q in group)
+        hypothesis = ""
+        if config.RETRIEVAL_ENGINE == "bge" and config.HYDE_MODE == "qwen" and task in group and any(corpora[k] for k in targets):
+            from .ai import hyde
+            hypothesis = await asyncio.to_thread(hyde.hypothesis, task)
+        hits = await asyncio.gather(*(search(k, q, hypothesis if q == task else "")
+                                      for q in group for k in targets))
+        docs = retrieval.fused(hits)
+        docs = [c for c in docs if c.kb_id != config.ENTERPRISE_ID or tables.eligible(task, [c])]
+        # Local scores are normalized per library. Avoid boosting the first library.
+        w.batches[i] = hits, docs
+    count = sum(len(docs) for _, docs in w.batches.values())
+    w.move("rerank", f"跨库检索 · {len(corpora)} 个授权库 · {len(w.batches)} 项 · {count} 个候选片段")
+
+
 async def retrieve(w):
     w.rounds += 1
     req = w.request
+    if req.get("scopes"):
+        return await across_libraries(w)
     actor = req["actor"]
     from .services import library
     lookup = retrieval.retrieve
@@ -150,23 +206,25 @@ async def rerank(w):
             from .ai.course_models import rerank as remote_rerank
             chosen = await remote_rerank(w.tasks[i], docs)
         elif config.MODE == "mock":
-            chosen = retrieval.rerank(w.tasks[i], hits)
+            chosen = [c for batch in (hits if isinstance(hits, list) else [hits])
+                      for c in retrieval.rerank(w.tasks[i], batch)][:2]
         else:
-            chosen = await asyncio.to_thread(retrieval.local.rerank, w.tasks[i], docs, hits=hits, online=w.online)
+            chosen = await asyncio.to_thread(retrieval.local.rerank, w.tasks[i], docs, hits=None if isinstance(hits, list) else hits, online=w.online)
         if chosen:
             w.found[i] = chosen
             # Check for a contradictory copy even when the ranker retained only one source.
             if any(planning.conflicting([hit, c]) for hit in chosen for c in docs
-                   if c.doc_id != hit.doc_id):
+                   if (c.kb_id, c.doc_id) != (hit.kb_id, hit.doc_id)):
                 w.conflict = True
     unique = {}
     for i in range(len(w.tasks)):
         for c in w.found.get(i, []):
-            key = (c.doc_id, c.chunk_id)
+            key = (c.kb_id, c.doc_id, c.chunk_id)
             if unique.setdefault(key, c) != c:
                 w.conflict = True
     w.evidence = list(unique.values())
-    w.move("assess", f"累计保留 {len(w.evidence)} 个片段 · 覆盖 {len(w.found)}/{len(w.tasks)} 项")
+    sources = f"来自 {len({c.kb_id for c in w.evidence})} 个库 · " if w.request.get("scopes") else ""
+    w.move("assess", sources + f"累计保留 {len(w.evidence)} 个片段 · 覆盖 {len(w.found)}/{len(w.tasks)} 项")
 
 
 async def assess(w):
