@@ -33,6 +33,7 @@ class Work:
     hint: str = ""
     keywords: dict = field(default_factory=dict)
     original: tuple | None = None
+    rejected: set = field(default_factory=set)
     reviewed: bool = False
     context: str = ""
     draft: str = ""
@@ -100,6 +101,8 @@ async def plan(w):
     if intent in ("explain","brief") and not previous:
         return w.finish("refused", "你想核对哪件事？请告诉我具体问题。", "clarify")
     w.text, ambiguous = planning.understand(question, previous)
+    if decisions.personal_absence(w.text) and not re.search("假|公干|离职", w.text):
+        return w.finish("refused", "你是要办理请假吗？请说明想请事假、年休假还是其他假，我再核对办理流程和审批人。", "clarify")
     if (re.search("离岗|离开公司", w.text) and re.search("签字|批准|审批|谁批", w.text)
             and not re.search("假|出差|外出|公干|离职", w.text)):
         return w.finish("refused", "你是想请假，还是因公外出？请先说明离岗原因，我再核对适用的审批流程。", "clarify")
@@ -310,6 +313,11 @@ async def rerank(w):
                       for c in retrieval.rerank(w.tasks[i], batch)][:2]
         else:
             chosen = await asyncio.to_thread(retrieval.local.rerank, w.tasks[i], docs, hits=None if isinstance(hits, list) else hits, online=w.model_led)
+        chosen = [c for c in chosen if decisions.source_key(c) not in w.rejected]
+        if re.search(r"请假|休假|[事病婚产年丧]假|假条", w.tasks[i]):
+            chosen = [c for c in chosen if not (
+                re.search(r"退货|换货|返修|退换|退回设备", c.text)
+                and not re.search(r"请假|休假|[事病婚产年丧]假|假条", c.text))]
         if chosen and w.online and not w.model_led and i not in w.exact:
             # Reject a different leave policy even if the workflow verbs match.
             requested = set(re.findall("事假|病假|婚假|产假|工伤假|年假", w.tasks[i].replace("年休假","年假")))
@@ -500,7 +508,20 @@ async def enhance(w):
             span = focus.select(w.text, baseline[0].text, int(w.style == "explain"))
             if span:
                 w.answer = span + " [1]" + ("" if config.COURSE else "\n\n" + w.answer)
-    w.move(END, "已采用本地核对结果 · 在线答复未通过完整性核对")
+    # Keep the candidate for online verification, but fail closed on a weak
+    # local fallback. A rewritten task must not vouch for its own baseline.
+    tasks, found = w.original[:2] if w.original else (w.tasks, w.found)
+    if not w.evidence:
+        w.move(END, "没有可安全采用的本地答案 · 在线答复未通过核验")
+    elif not all(
+        (not w.original and i in w.exact) or
+        (found.get(i) and all(decisions.relevant(task, c.text) for c in found[i]))
+        for i, task in enumerate(tasks)
+    ):
+        w.finish("refused", REASONS["refused"])
+        w.detail = "本地证据与问题关联不足，未采用原文摘录"
+    else:
+        w.move(END, "已采用本地核对结果 · 在线答复未通过完整性核对")
     try:
         async with asyncio.timeout(18):
             excerpts = [focus.excerpt(t, c.text) for t, c in zip(w.tasks, candidate)]
@@ -520,7 +541,8 @@ async def enhance(w):
                 return
     except (deepseek.ModelFailure, TimeoutError, OSError, ValueError, httpx.HTTPError) as exc:
         w.failure = str(exc) if isinstance(exc, deepseek.ModelFailure) else "model_unavailable"
-        return w.move(END, "已采用本地核对结果 · 在线服务暂不可用")
+        detail = "已采用本地核对结果" if w.evidence else "没有可安全采用的本地答案"
+        return w.move(END, detail + " · 在线服务暂不可用")
     w.status = w.outcome = "answered"
     w.answer, w.evidence = answer, sources
     w.move(END, "在线答复已逐项核对原文和引用")

@@ -93,3 +93,67 @@ def test_wrong_leave_policy_is_not_a_fallback():
     from backend.app.decisions import wrong_policy
     assert wrong_policy({"事假"}, "年假申请分两步。员工提交申请，主管审批。")
     assert not wrong_policy({"事假"}, "所有假期先提交申请。年假另附证明。")
+
+
+@pytest.mark.parametrize("online", [False, True])
+def test_personal_absence_not_product_exchange(client, monkeypatch, online):
+    calls = provider(monkeypatch, []) if online else []
+    question = "我最近家里有点事情，得回老家处理两天，像我这种情况应该走什么流程，找谁签字？"
+    a = ask(client, question, "__all__", mode="deepseek" if online else "extract")
+    assert not calls and a["agent"]["outcome"] == "clarify"
+    assert "请假" in a["answer"] and "换货" not in a["answer"] and not a["citations"]
+
+
+def test_model_veto_blocks_same_chunk_on_retry(client, monkeypatch):
+    from backend.app import retrieval
+    def irrelevant(question, docs, **kwargs):
+        return [docs[0].model_copy(update=dict(chunk_id="wrong", doc_id="wrong",
+                text="申请流程：提供设备序列号，提交换货申请。"))]
+    monkeypatch.setattr(retrieval.local, "rerank", irrelevant)
+    plan = proposal(("漏打卡怎样办理？", "补卡申请流程"))
+    plan["unrelated"] = True
+    calls = provider(monkeypatch, [plan, {"action":"stop","missing":[1],"query":""}])
+    a = ask(client, "漏打卡怎么办？", "hr", mode="deepseek")
+    assert "换货" in str(json.loads(calls[0][1]["content"])["evidence"])
+    assert a["rounds"] >= 2 and a["status"] == "refused" and not a["citations"]
+
+
+def test_model_clarification_with_irrelevant_result(client, monkeypatch):
+    calls = provider(monkeypatch, [dict(intent="clarify", needs="subject",
+                                       unrelated=True, tasks=[], style="direct")])
+    a = ask(client, "年假怎么办？", "hr", mode="deepseek")
+    assert len(calls) == 1 and a["agent"]["outcome"] == "clarify"
+    assert not a["citations"]
+
+
+def test_weak_fallback_on_model_error(client, monkeypatch):
+    from backend.app import retrieval
+    def unrelated(question, docs, **kwargs):
+        return [docs[0].model_copy(update=dict(text="提交申请后按流程办理设备维修。"))]
+    monkeypatch.setattr(retrieval.local, "rerank", unrelated)
+    provider(monkeypatch, [429, 429])
+    a = ask(client, "年假如何申请？", "hr", mode="deepseek")
+    assert a["status"] == "refused" and not a["citations"]
+    assert "设备维修" not in a["answer"]
+
+
+def test_product_question_still_allowed():
+    from backend.app.decisions import personal_absence
+    assert not personal_absence("家里的设备坏了两天了，换货应该走什么流程？")
+
+
+def test_veto_then_verified_recovery(client, monkeypatch):
+    from backend.app import retrieval
+    original = retrieval.local.rerank
+    def initial_noise(question, docs, **kwargs):
+        if "休两天" in question:
+            return [docs[0].model_copy(update=dict(chunk_id="noise", text="采购流程由采购部门签字。"))]
+        return original(question, docs, **kwargs)
+    monkeypatch.setattr(retrieval.local, "rerank", initial_noise)
+    plan = dict(proposal(("请两天假谁审批？", "请假审批权限")), unrelated=True)
+    calls = provider(monkeypatch, [plan, {"claims":[{"source":1,"answer":"找部门负责人审批。"}]},
+                                   {"supported":True}])
+    a = ask(client, "我想休两天假，应该把申请送交哪位领导签字？", "__all__", mode="deepseek")
+    assert json.loads(calls[0][1]["content"])["evidence"] == ["采购流程由采购部门签字。"]
+    assert a["rounds"] == 2 and "部门负责人" in a["answer"]
+    assert len(a["citations"]) == 1 and a["citations"][0]["chunk_id"] != "noise"
