@@ -85,6 +85,7 @@ def main():
     if (ROOT / ".env.hub").is_file():
         run("docker", "compose", "--env-file", ".env.hub", "-f", "compose.hub.yaml",
             "up", "-d", "--wait", "--wait-timeout", "180", "--pull", "never")
+        run(PYTHON, "-m", "scripts.hub_course", "--apply", "--startup")
     run(PYTHON, "-m", "scripts.dual_check")
     if "--check" in sys.argv:
         return

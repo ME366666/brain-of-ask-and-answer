@@ -24,9 +24,20 @@ def reviewed(path, digest):
     return raw.decode("utf-8-sig").replace("\r\n", "\n")
 
 
+def source_file(folder, stem):
+    canonical = folder / (stem + ".sql")
+    if canonical.is_file():
+        return canonical
+    copies = [p for p in folder.glob(stem + "(*).sql")
+              if re.fullmatch(re.escape(stem) + r"\(\d+\)\.sql", p.name)]
+    if len(copies) != 1:
+        raise SystemExit(f"请在 {folder} 放入唯一的 {stem}.sql（也支持带下载编号的文件名）。")
+    return copies[0]
+
+
 def teacher_sql(folder):
-    sql = reviewed(folder / "ai_rag.sql", MYSQL)
-    pg = reviewed(folder / "ai_rag_vector.sql", VECTOR)
+    sql = reviewed(source_file(folder, "ai_rag"), MYSQL)
+    pg = reviewed(source_file(folder, "ai_rag_vector"), VECTOR)
     # Do not import personal accounts, log history, endpoints or provider secrets.
     tables = re.findall(r"^CREATE TABLE .*?^\) ENGINE[^\n]+;", sql, re.M | re.S)
     if len(tables) != 25:
@@ -62,7 +73,8 @@ def prepare(folder=None, root=ROOT):
     if folder is None:
         if env.exists() or any(p.exists() for p in files):
             raise SystemExit("课程环境缺少部分文件，请先核对 .env.course 与 data/course，未覆盖原数据。")
-        mysql, pg = published_sql()
+        source = root / "teacher-data"
+        mysql, pg = teacher_sql(source) if source.is_dir() else published_sql()
     else:
         mysql, pg = teacher_sql(folder)
     mysql_port = int(os.getenv("COURSE_MYSQL_PORT", "13306"))

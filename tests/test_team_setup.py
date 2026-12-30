@@ -98,20 +98,51 @@ def test_only_compatible_embeddings_query_teacher_vectors(monkeypatch):
 
 def test_hub_sync_rejects_edits_without_writing():
     import httpx
-    from scripts.hub_course import mirror, NAME
+    from scripts.hub_course import mirror, NAMES
 
     uid = "00000000-0000-4000-8000-000000000002"
 
     def handle(request):
         assert request.method == "GET"
         if request.url.path == "/knowledge/bases":
-            return httpx.Response(200, json=[{"id": uid, "name": NAME}])
+            return httpx.Response(200, json=[{"id": uid, "name": NAMES[208]}])
         if request.url.path.endswith("/documents"):
             return httpx.Response(200, json=[{"id": uid}])
         return httpx.Response(200, json={"knowledge_base_id": uid, "title": "政策",
                                          "content": "已有正文", "status": "completed"})
 
     with httpx.Client(base_url="http://hub.test", transport=httpx.MockTransport(handle)) as c:
-        assert mirror(c, {"政策": "已有正文"}) == uid
+        assert mirror(c, {"政策": "已有正文"}, 208) == uid
         with pytest.raises(SystemExit, match="未覆盖"):
-            mirror(c, {"政策": "不同正文"})
+            mirror(c, {"政策": "不同正文"}, 208)
+
+
+def test_full_mapping_preserves_custom_libraries_and_credentials(tmp_path):
+    from scripts.hub_course import save_mapping
+    from uuid import uuid4
+
+    prepare(root=tmp_path)
+    path = tmp_path / ".env.course"
+    env = dotenv_values(path)
+    mapping = {"demo": {k: str(uuid4()) for k in ("206", "207", "208", "1659")}}
+    save_mapping(path, env, mapping)
+    current = dotenv_values(path)
+    assert json.loads(current["TASK1_KB_MAP"]) == mapping
+    assert current == dict(env, TASK1_KB_MAP=current["TASK1_KB_MAP"])
+    with pytest.raises(SystemExit, match="配置"):
+        save_mapping(path, env, {"demo": {}})
+    assert dotenv_values(path) == current
+
+
+def test_hub_rejects_partial_changed_or_cross_library_sources(monkeypatch):
+    import hashlib
+    from scripts import hub_course
+
+    digest = hashlib.sha256("原文".encode()).hexdigest()
+    monkeypatch.setattr(hub_course, "EXPECTED", {n: (n, str(n), digest) for n in hub_course.NAMES})
+    rows = [dict(id=n, kb_id=n, name=str(n), parsed_text="原文") for n in hub_course.NAMES]
+    assert set(hub_course.reviewed_documents(rows)) == {206, 207, 208}
+    for bad in (rows[:-1], rows + rows[:1], [dict(rows[0], kb_id=207), *rows[1:]],
+                [dict(rows[0], parsed_text="个人资料"), *rows[1:]]):
+        with pytest.raises(SystemExit):
+            hub_course.reviewed_documents(bad)

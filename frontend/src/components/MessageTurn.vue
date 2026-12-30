@@ -12,6 +12,7 @@ async function copy(text) {
   } catch { copyNotice.value = '请手动选中复制' }
   setTimeout(() => { copyNotice.value = '' }, 2300)
 }
+const fallback=computed(()=>props.turn.result.agent?.steps?.find(s=>s.node==='enhance' && s.detail.startsWith('已采用本地'))?.detail)
 const stay=computed(()=>props.turn.result.agent?.conditions)
 const amounts=computed(()=>stay.value ? props.turn.result.answer.split('\n').filter(s=>s.includes('　')).map(s=>s.split('　')):[])
 const tips=computed(()=>{
@@ -23,9 +24,15 @@ const tips=computed(()=>{
   if(result.answer.includes('不同假别')) return ['年假','病假需要哪些材料？']
   return []
 })
+function concise(result) {
+  if (!result.agent || !result.citations.length) return result.answer
+  const original=result.citations.map((c,i)=>c.text+' ['+(i+1)+']').join('\n')
+  const suffix='\n\n'+original
+  return result.answer.endsWith(suffix) ? result.answer.slice(0,-suffix.length) : result.answer
+}
 function parts(result) {
+  result={...result,answer:concise(result)}
   if(stay.value) result={...result,answer:result.answer.split('\n').filter(s=>!s.includes('　')).join('\n')}
-  if(result.agent && /如需合计福利年假|（法定年休假 /.test(result.answer)) result={...result,answer:result.answer.split('\n\n')[0]}
 
   if (!result.citations.length) return [{text:result.answer}]
   return result.answer.split(/(\[\d+\])/).map((text, i) => {
@@ -40,8 +47,8 @@ function parts(result) {
     <div class="question">{{turn.question}}</div>
     <small v-if="turn.progress" class="working" role="status">{{ turn.progress }}</small>
     <details class="agent-log" v-if="turn.result.agent || turn.live?.length" :open="!!turn.progress">
-      <summary><ChevronRight :size="15" />智能体执行过程
-        <small v-if="turn.result.agent">{{turn.result.rounds}} 轮检索 · {{turn.result.citations.length}} 处引用 · {{(turn.result.agent.elapsed_ms/1000).toFixed(2)}} 秒</small>
+      <summary><ChevronRight :size="15" />{{turn.result.agent?.outcome==="guide" ? "对话引导" : "智能体执行过程"}}
+        <small v-if="turn.result.agent">{{fallback ? '已采用本地核对结果 · ' : ''}}{{turn.result.rounds}} 轮检索 · {{turn.result.citations.length}} 处引用 · {{(turn.result.agent.elapsed_ms/1000).toFixed(2)}} 秒</small>
       </summary>
       <ol>
         <li v-for="(s,n) in turn.result.agent?.steps || turn.live" :key="n">
@@ -55,7 +62,7 @@ function parts(result) {
     <div class="answer"><template v-for="(part,n) in parts(turn.result)" :key="n"><button
       v-if="part.index!=null" class="link ref-link" :aria-label="'定位引用 '+part.text"
       @click="emit('source',turn,part.index,true)">{{part.text}}</button><template v-else>{{part.text}}</template></template></div>
-    <button v-if="turn.result.agent?.mode==='deepseek' && ['unavailable','timeout','budget'].includes(turn.result.status) && currentMode==='deepseek'"
+    <button v-if="turn.result.agent?.mode==='deepseek' && (fallback?.includes('暂不可用') || ['unavailable','timeout','budget'].includes(turn.result.status)) && currentMode==='deepseek'"
       class="link mode-fallback" :disabled="busy" @click="emit('offline')">切换到离线模式</button>
     <section v-if="amounts.length" class="estimate">
       <header>住宿核算 <button class="link" :disabled="busy" @click="emit('edit',stay)">修改条件</button></header>
@@ -80,7 +87,7 @@ function parts(result) {
       </button>
       <button class="icon-btn" title="补充意见" aria-label="补充意见" :aria-expanded="!!turn.editing"
         @click="turn.editing=!turn.editing;turn.notice=''"><MessageSquarePlus /></button>
-      <button class="icon-btn" title="复制回答" aria-label="复制回答" @click="copy(turn.result.answer)">
+      <button class="icon-btn" title="复制回答" aria-label="复制回答" @click="copy(concise(turn.result))">
         <Check v-if="copyNotice==='已复制'"/><Copy v-else/>
       </button>
       <small role="status">{{copyNotice || turn.notice}}</small>
