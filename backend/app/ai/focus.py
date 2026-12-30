@@ -8,7 +8,7 @@ from .clauses import sections
 
 def approval(q, text, repeat=0, *, row=False):
     durations = re.findall(r"(?<![.\d-])(\d+(?:\.\d+)?)天", q)
-    if len(durations) != 1 or not re.search("请假|请.*天假", q) or re.search(r"产假|工伤|病假|婚假|以上|不到|半天|至|多天|提前|以内|以下|超过|至少|最多|不到|不满|[~到-]\d", q):
+    if len(durations) != 1 or not re.search("请假|假条|请.*天假", q) or re.search(r"产假|工伤|病假|婚假|以上|不到|半天|至|多天|提前|以内|以下|超过|至少|最多|不到|不满|[~到-]\d", q):
         return ""
     days = Decimal(durations[0])
     matches = []
@@ -39,7 +39,7 @@ def approval(q, text, repeat=0, *, row=False):
 
 
 def asks_approval(question):
-    return bool(re.search(r"请假|请.*天假", question) and re.search("审批|谁批|谁来批|批准|找谁", question))
+    return bool(re.search(r"请假|假条|请.*天假", question) and re.search("审批|谁批|谁来批|批准|找谁|谁.{0,4}签字|谁.{0,4}签名", question))
 
 
 def approval_sources(question, rows):
@@ -89,7 +89,7 @@ def select(question, text, repeat=0):
     q = normalize(question)
     if asks_approval(question):
         return approval(q, text, repeat)
-    if re.search("年休?假", q) and re.search("提前|多久前|几天前|预留", q):
+    if re.search("年休?假", q) and re.search("提前|多久前|几天前|预留|什么时候提|何时提|哪天提", q):
         lines = [s.strip() for s in re.split(r"(?<=。)|\n", text)
                  if re.search("年休?假", s) and "提前" in s]
         if len(lines) == 1 and not re.search("例外|除外|另有|但[凡是]?|特殊情况|紧急情况|否则", text):

@@ -43,6 +43,14 @@ def covers_tasks(claims, tasks, found, evidence):
     from .ai import focus
     from .ai.quantities import normalize
 
+    # An approval table names a reviewer. It cannot prove an actual decision.
+    for claim in claims:
+        answer = normalize(claim.answer)
+        if re.search(r"已(?:经)?(?:获批|批准|通过审批|审批通过|同意|为你提交)|保证(?:获批|通过)|一定(?:会)?(?:获批|批准|通过)", answer):
+            return False
+        if re.search(r"无需审批|不用审批|免审批|直接休假|不用请假", answer) and not re.search(
+                r"无需审批|不用审批|免审批|直接休假|不用请假", normalize(claim.quote)):
+            return False
     if len(claims) < len(tasks):
         return False
     for i, task in enumerate(tasks):

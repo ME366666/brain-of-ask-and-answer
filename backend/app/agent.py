@@ -7,7 +7,7 @@ from time import perf_counter
 import httpx
 from langgraph.graph import END, START, StateGraph
 
-from . import config, deepseek, generation, planning, retrieval, validation
+from . import config, deepseek, decisions, generation, planning, retrieval, validation
 from .ai.queries import variants
 from .ai import tables, leave, travel, dialogue, focus
 from .graph import REASONS
@@ -31,6 +31,10 @@ class Work:
     claims: list = field(default_factory=list)
     rounds: int = 0
     hint: str = ""
+    keywords: dict = field(default_factory=dict)
+    original: tuple | None = None
+    reviewed: bool = False
+    context: str = ""
     draft: str = ""
     detail: str = ""
     next: str = ""
@@ -96,6 +100,9 @@ async def plan(w):
     if intent in ("explain","brief") and not previous:
         return w.finish("refused", "你想核对哪件事？请告诉我具体问题。", "clarify")
     w.text, ambiguous = planning.understand(question, previous)
+    if (re.search("离岗|离开公司", w.text) and re.search("签字|批准|审批|谁批", w.text)
+            and not re.search("假|出差|外出|公干|离职", w.text)):
+        return w.finish("refused", "你是想请假，还是因公外出？请先说明离岗原因，我再核对适用的审批流程。", "clarify")
     if intent in ("explain","brief"):
         w.style = intent
     elif previous and dialogue.clean(w.text) == dialogue.clean(previous):
@@ -134,6 +141,8 @@ def queries(w, i):
     task = w.tasks[i]
     if w.rounds == 1:
         return list(dict.fromkeys(variants(task))) if config.MODE in ("local", "course") else [task]
+    if i in w.keywords and not w.conflict:
+        return [q for q in dict.fromkeys((task, w.keywords[i])) if (i,q) not in w.seen] or [variants(task)[1]]
     if w.hint and i == w.pending[0]:
         rewritten = w.hint
     elif w.conflict:
@@ -301,6 +310,11 @@ async def rerank(w):
                       for c in retrieval.rerank(w.tasks[i], batch)][:2]
         else:
             chosen = await asyncio.to_thread(retrieval.local.rerank, w.tasks[i], docs, hits=None if isinstance(hits, list) else hits, online=w.model_led)
+        if chosen and w.online and not w.model_led and i not in w.exact:
+            # Reject a different leave policy even if the workflow verbs match.
+            requested = set(re.findall("事假|病假|婚假|产假|工伤假|年假", w.tasks[i].replace("年休假","年假")))
+            if requested:
+                chosen = [c for c in chosen if not decisions.wrong_policy(requested,c.text)]
         if chosen:
             w.found[i] = chosen
             # Check for a contradictory copy even when the ranker retained only one source.
@@ -342,20 +356,22 @@ async def assess(w):
             if review.action == "conflict":
                 w.conflict = True
             w.hint = review.query.strip()
-    # Try model-based reference resolution only if local lookup found nothing.
-    # It may classify the link to a previous online turn, never supply a fact.
-    if (w.online and not w.model_led and not w.evidence and not w.exact and not w.annual
-            and w.rounds == 1 and len(w.tasks) == 1 and w.text == w.request["question"]
-            and w.request["previous"] and w.batches):
-        try:
-            async with asyncio.timeout(5):
-                resolved, unclear = await planning.contextualize(w.text, w.request["previous"], w.budget)
-        except (deepseek.ModelFailure, TimeoutError, OSError, ValueError, httpx.HTTPError):
-            pass  # Keep the remaining local retries.
-        else:
-            if not unclear and resolved != w.text:
-                w.text = w.tasks[0] = resolved
-                w.hint = resolved
+    w.keywords.clear()
+    if w.online and not w.model_led and await decisions.reconsider(w, missing):
+        return
+    if w.original and missing and (w.rounds >= config.MAX_ROUNDS or not w.batches
+                                   or all(i in w.exact for i in missing)):
+        # Never publish a partial answer to a model-inferred question.
+        unresolved = [w.tasks[i] for i in missing]
+        w.tasks, w.found, w.evidence = w.original
+        w.original = None
+        w.pending = []
+        if w.evidence and len(unresolved) < 4:
+            w.tasks = w.tasks + unresolved
+            w.pending = list(range(1, len(w.tasks)))
+        if not w.evidence:
+            return w.finish("refused", REASONS["refused"])
+        return w.move("generate", "新检索未能完整核实，保留原问题的依据")
     if missing:
         w.pending = [i for i in missing if i not in w.exact]
         if w.rounds < config.MAX_ROUNDS and w.pending and w.batches:
@@ -452,11 +468,11 @@ async def verify(w):
 
     # A computed approval range explains the result better than a paraphrase
     # of a single table row. Keep the verified comparison for these follow-ups.
-    if (w.style in ("brief", "explain") and not w.pending and len(w.tasks) == len(w.evidence) == 1
+    if (not w.original and w.style in ("brief", "explain") and not w.pending and len(w.tasks) == len(w.evidence) == 1
             and focus.asks_approval(w.text) and focus.select(w.text, w.evidence[0].text)):
         w.detail = "已按请假天数核对审批范围"
         return
-    if not w.pending and len(w.tasks) == 1:
+    if not w.original and not w.pending and len(w.tasks) == 1:
         joint = focus.joint_approval(w.text, w.evidence, int(w.style == "explain"))
         if joint:
             links = "".join(f"[{i+1}]" for i in range(len(w.evidence)))
@@ -469,28 +485,43 @@ async def verify(w):
 
 async def enhance(w):
     # Commit the rewrite and its renumbered citations together, only after both checks.
+    # Generated search terms are never the question used for the final audit.
+    question = w.text
+    if w.context:
+        question = f"仅用于确定指代的上文：{w.context}。本轮问题：{w.text}"
+    candidate = w.evidence
+    if w.original:
+        _, _, baseline = w.original
+        w.evidence = baseline
+        w.answer = generation.extract(baseline) if baseline else REASONS["refused"]
+        if not baseline:
+            w.status = w.outcome = "refused"
+        elif len(baseline) == 1:
+            span = focus.select(w.text, baseline[0].text, int(w.style == "explain"))
+            if span:
+                w.answer = span + " [1]" + ("" if config.COURSE else "\n\n" + w.answer)
     w.move(END, "已采用本地核对结果 · 在线答复未通过完整性核对")
-    question = "；".join(w.tasks)
     try:
         async with asyncio.timeout(18):
-            excerpts = [focus.excerpt(t, c.text) for t, c in zip(w.tasks, w.evidence)]
-            if (len(w.evidence) == len(w.tasks) and all(excerpts)
-                    and all(w.found[i] == [doc] for i, doc in enumerate(w.evidence))):
+            excerpts = [focus.excerpt(t, c.text) for t, c in zip(w.tasks, candidate)]
+            if (len(candidate) == len(w.tasks) and all(excerpts)
+                    and all(w.found[i] == [doc] for i, doc in enumerate(candidate))):
                 claims = await deepseek.polish(question, excerpts, w.budget, w.style)
             elif w.style == "direct":
-                claims = await deepseek.draft(question, w.evidence, w.budget)
+                claims = await deepseek.draft(question, candidate, w.budget)
             else:
-                claims = await deepseek.draft(question, w.evidence, w.budget, w.style)
-            if not generation.grounded(claims, w.evidence):
+                claims = await deepseek.draft(question, candidate, w.budget, w.style)
+            if not generation.grounded(claims, candidate):
                 return
-            if not generation.covers_tasks(claims, w.tasks, w.found, w.evidence):
+            if not generation.covers_tasks(claims, w.tasks, w.found, candidate):
                 return
-            answer, sources = generation.render(claims, w.evidence)
-            if len(answer) > config.TOTAL_LIMIT or not await deepseek.audit(question, claims, w.evidence, w.budget):
+            answer, sources = generation.render(claims, candidate)
+            if len(answer) > config.TOTAL_LIMIT or not await deepseek.audit(question, claims, candidate, w.budget):
                 return
     except (deepseek.ModelFailure, TimeoutError, OSError, ValueError, httpx.HTTPError) as exc:
         w.failure = str(exc) if isinstance(exc, deepseek.ModelFailure) else "model_unavailable"
         return w.move(END, "已采用本地核对结果 · 在线服务暂不可用")
+    w.status = w.outcome = "answered"
     w.answer, w.evidence = answer, sources
     w.move(END, "在线答复已逐项核对原文和引用")
 
