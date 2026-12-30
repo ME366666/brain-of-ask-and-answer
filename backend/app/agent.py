@@ -195,6 +195,12 @@ async def across_libraries(w):
     w.batches = {}
     for i in w.pending:
         task = w.tasks[i]
+        if focus.asks_approval(task) and all(v is not None for v in corpora.values()):
+            matched = focus.approval_sources(task, [c for rows in corpora.values() for c in rows])
+            if matched:
+                w.exact.add(i)
+                w.batches[i] = None, matched
+                continue
         exact, targets = [], []
         for kb, rows in corpora.items():
             selected = tables.lookup(task, rows, kb == config.ENTERPRISE_ID) if rows is not None else None
@@ -251,7 +257,7 @@ async def retrieve(w):
     # Avoid a second full course database read for ordinary semantic searches.
     course_local = config.MODE == "course" and not config.course_hub_id(actor.tenant_id, req["kb_id"])
     course_table = course_local and any(
-        tables.CODE.search(w.tasks[i]) or re.search("灯|闪|亮|灭|常绿|常红", w.tasks[i])
+        focus.asks_approval(w.tasks[i]) or tables.CODE.search(w.tasks[i]) or re.search("灯|闪|亮|灭|常绿|常红", w.tasks[i])
         for i in w.pending
     )
     enterprise = req["kb_id"] == config.ENTERPRISE_ID
@@ -265,7 +271,7 @@ async def retrieve(w):
             if w.annual:
                 selected = leave.select(rows, i)
             else:
-                selected = tables.lookup(w.tasks[i], rows, enterprise)
+                selected = focus.approval_sources(w.tasks[i], rows) or tables.lookup(w.tasks[i], rows, enterprise)
             if selected is not None:
                 w.exact.add(i)
                 w.batches[i] = (None, selected)
@@ -407,7 +413,7 @@ async def verify(w):
         if not w.annual and not w.stay and not w.pending and len(w.evidence) == len(w.tasks) == 1:
             source = w.evidence[0]
             span = focus.select(w.text, source.text, int(w.style == "explain"))
-            if w.style == "explain" and "审批权限" not in source.text:
+            if w.style == "explain" and not focus.asks_approval(w.text):
                 span = f"依据是《{source.title}》{source.location}：{span or source.text}"
             if span and len(span) + len(answer) + 6 <= config.TOTAL_LIMIT:
                 answer = span + " [1]\n\n" + answer
@@ -438,15 +444,25 @@ async def verify(w):
         if lines and len(lines) == len(w.tasks)-len(w.pending) and len(summary)+len(answer)+2 <= config.TOTAL_LIMIT:
             answer = summary + "\n\n" + answer
             missing_note = ""
+    # Keep original citations available without repeating unrelated clauses.
+    if config.COURSE and not w.model_led and not w.stay and answer.endswith("\n\n" + w.draft):
+        answer = answer[:-(len(w.draft)+2)]
     answer += missing_note
     w.finish("answered", answer, "partial" if w.pending else "answered")
 
     # A computed approval range explains the result better than a paraphrase
     # of a single table row. Keep the verified comparison for these follow-ups.
     if (w.style in ("brief", "explain") and not w.pending and len(w.tasks) == len(w.evidence) == 1
-            and "审批权限" in w.evidence[0].text and focus.select(w.text, w.evidence[0].text)):
+            and focus.asks_approval(w.text) and focus.select(w.text, w.evidence[0].text)):
         w.detail = "已按请假天数核对审批范围"
         return
+    if not w.pending and len(w.tasks) == 1:
+        joint = focus.joint_approval(w.text, w.evidence, int(w.style == "explain"))
+        if joint:
+            links = "".join(f"[{i+1}]" for i in range(len(w.evidence)))
+            w.answer = f"{joint} {links}"
+            w.detail = "已拼接并核对同一审批表的相邻片段"
+            return
     if w.online and not w.model_led and not (w.pending or w.stay or w.annual):
         w.move("enhance", "已核对原文，保留本地答案")
 

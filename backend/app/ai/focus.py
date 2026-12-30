@@ -2,10 +2,11 @@
 import re
 from decimal import Decimal
 from .quantities import normalize
-from .tables import CODE, IMPACT
+from .tables import CODE, IMPACT, NeedDetail
+from .clauses import sections
 
 
-def approval(q, text, repeat=0):
+def approval(q, text, repeat=0, *, row=False):
     durations = re.findall(r"(?<![.\d-])(\d+(?:\.\d+)?)天", q)
     if len(durations) != 1 or not re.search("请假|请.*天假", q) or re.search(r"产假|工伤|病假|婚假|以上|不到|半天|至|多天|提前|以内|以下|超过|至少|最多|不到|不满|[~到-]\d", q):
         return ""
@@ -18,12 +19,16 @@ def approval(q, text, repeat=0):
         lo = Decimal(band[1])
         if (days > lo if band[2] else days >= lo) and (not band[3] or days <= Decimal(band[3])):
             matches.append((band, ' '.join(line.split())))
+    if len(matches) > 1 and row:
+        raise NeedDetail("同一天数命中了多个审批范围，请确认适用的制度。")
     if len(matches) != 1:
         return ""
     band, original = matches[0]
     role = band[4].removesuffix("审批")
     if not re.fullmatch(r"[一-鿿]{2,12}", role):
         return ""
+    if row:
+        return original
     if not repeat:
         return f"请 {days} 天假，由{role}审批。"
     lower = ("超过 " if band[2] else "满 ") + band[1] + " 天"
@@ -31,6 +36,38 @@ def approval(q, text, repeat=0):
     if repeat == 1:
         return f"这次要找{role}。按审批表，{rule}的请假由{role}审批，你请的 {days} 天就在这个范围内。"
     return f"审批人是{role}。你请的是 {days} 天，适用的原文是“{original}”。"
+
+
+def asks_approval(question):
+    return bool(re.search(r"请假|请.*天假", question) and re.search("审批|谁批|谁来批|批准|找谁", question))
+
+
+def approval_sources(question, rows):
+    """Resolve a range from the complete table, cite the original row."""
+    if not asks_approval(question):
+        return None
+    q = normalize(question)
+    matches = {}
+    for text, refs in sections(rows):
+        if "审批权限" not in text or re.search("已废止|不再适用|作废版本", text):
+            continue
+        line = approval(q, text, row=True)
+        if not line:
+            continue
+        direct = next((c for c in refs if normalize(line) in normalize(c.text)), None)
+        matches.setdefault(normalize(line), [direct] if direct else refs)
+    if len(matches) > 1:
+        raise NeedDetail("有多条审批规定符合这次请假，请确认适用的制度。")
+    return next(iter(matches.values()), None)
+
+
+def joint_approval(question, docs, explain):
+    if len(docs) < 2 or not asks_approval(question):
+        return ""
+    for text, refs in sections(docs):
+        if refs == docs and "审批权限" in text:
+            return approval(normalize(question), text, explain)
+    return ""
 
 
 # Match the requested property, then select whole sentences including exceptions.
@@ -50,8 +87,13 @@ FACETS = (
 
 def select(question, text, repeat=0):
     q = normalize(question)
-    if "审批权限" in text:
+    if asks_approval(question):
         return approval(q, text, repeat)
+    if re.search("年休?假", q) and re.search("提前|多久前|几天前|预留", q):
+        lines = [s.strip() for s in re.split(r"(?<=。)|\n", text)
+                 if re.search("年休?假", s) and "提前" in s]
+        if len(lines) == 1 and not re.search("例外|除外|另有|但[凡是]?|特殊情况|紧急情况|否则", text):
+            return lines[0]
     if "|" in text:
         fields = [part.strip() for part in text.split("|")]
         if CODE.search(q) and "故障代码：" in text:
@@ -60,6 +102,8 @@ def select(question, text, repeat=0):
             wanted = [name for pattern,name in patterns if re.search(pattern,q)]
             identity = [x for x in fields if x.startswith(("故障代码：","名称："))]
             selected = [x for x in fields if any(k in x.split("：")[0] for k in wanted)]
+            if len(identity) == 2 and not wanted and re.search("什么意思|是什么|含义|名称", q):
+                return " · ".join(identity)
             if identity and len(selected) == len(wanted) and wanted:
                 return " · ".join(identity + selected)
         if "城市类别：" in text and "住宿" in text:
@@ -97,7 +141,7 @@ def excerpt(question, text):
         return ""
     if span in text:
         return span
-    if "审批权限" in text:
+    if asks_approval(question):
         role = re.search(r"由(.+?)审批", span)
         rows = [line.strip() for line in text.splitlines()
                 if role and normalize(line).endswith(role[1]+"审批")]

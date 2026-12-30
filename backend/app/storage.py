@@ -99,6 +99,10 @@ async def recent_context(sid: str, hub_base: str | None = None, *, online=False,
             if online and (turn.result.get("agent") or {}).get("mode", turn.result.get("_mode")) != config.GENERATION:
                 return history_context(recent)
             if status != "answered":
+                # Retain only a neutral clarification marker, never refused user text.
+                if not recent and turn.result.get("answer") == leave.ASK_TYPE and (
+                        turn.result.get("agent") or {}).get("outcome") == "clarify":
+                    return "一年有多少假期"
                 # Retain only a pending leave duration, not a refused prompt.
                 info = turn.result.get("agent") or {}
                 if not recent and info.get("outcome") == "clarify" and turn.result.get("answer") == leave.CLARIFY:

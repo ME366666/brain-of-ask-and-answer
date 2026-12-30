@@ -16,7 +16,7 @@ def test_seed_is_fresh_and_repeatable(tmp_path):
     envs = []
     for name in ["一号 副本", "two"]:
         root = tmp_path / name
-        prepare(root=root)
+        prepare(root=root, demo=True)
         env = dotenv_values(root / ".env.course")
         assert env["COURSE_ONLINE"] == "0" and not env["DASHSCOPE_API_KEY"]
         assert env["COURSE_DEMO_VECTORS"] == "1"
@@ -25,7 +25,7 @@ def test_seed_is_fresh_and_repeatable(tmp_path):
         assert env["TASK1_URL"] == "http://127.0.0.1:8010"
         envs.append(env)
         before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
-        prepare(root=root)
+        prepare(root=root, demo=True)
         assert before == {p: p.read_bytes() for p in before}
     for key in ("MYSQL_PASSWORD", "POSTGRES_PASSWORD", "MYSQL_ROOT_PASSWORD", "QA_JWT_SECRET"):
         assert envs[0][key] != envs[1][key]

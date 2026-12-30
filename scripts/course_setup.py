@@ -18,9 +18,20 @@ def reviewed(path, digest):
     return raw.decode("utf-8-sig").replace("\r\n", "\n")
 
 
+def source_file(folder, stem):
+    canonical = folder / (stem + ".sql")
+    if canonical.is_file():
+        return canonical
+    copies = [p for p in folder.glob(stem + "(*).sql")
+              if re.fullmatch(re.escape(stem) + r"\(\d+\)\.sql", p.name)]
+    if len(copies) != 1:
+        raise SystemExit(f"请在 {folder} 放入唯一的 {stem}.sql（也支持带下载编号的文件名）。")
+    return copies[0]
+
+
 def teacher_sql(folder):
-    sql = reviewed(folder / "ai_rag.sql", MYSQL)
-    pg = reviewed(folder / "ai_rag_vector.sql", VECTOR)
+    sql = reviewed(source_file(folder, "ai_rag"), MYSQL)
+    pg = reviewed(source_file(folder, "ai_rag_vector"), VECTOR)
     # Do not import personal accounts, log history, endpoints or provider secrets.
     tables = re.findall(r"^CREATE TABLE .*?^\) ENGINE[^\n]+;", sql, re.M | re.S)
     if len(tables) != 25:
@@ -34,16 +45,21 @@ def teacher_sql(folder):
     return mysql, pg
 
 
-def prepare(folder=None, root=ROOT):
+def prepare(folder=None, root=ROOT, *, demo=False):
     target = root / "data/course"
     env = root / ".env.course"
     files = [target / filename for filename in ("mysql.sql", "vector.sql")]
     if folder is None and env.is_file() and all(p.is_file() for p in files):
+        if not demo and "COURSE_DEMO_VECTORS=1" in env.read_text(encoding="utf8").splitlines():
+            print("检测到旧示例配置。已有数据卷不会自动迁移，请核对课程库，勿删除已有数据。")
         print("保留本机已有配置与初始化数据。")
         return
     if folder is None:
         if env.exists() or any(p.exists() for p in files):
             raise SystemExit("课程环境缺少部分文件，请先核对 .env.course 与 data/course，未覆盖原数据。")
+        if not demo:
+            folder = root / "teacher-data"
+    if folder is None:
         from scripts.team_seed import render
         mysql, pg = render()
     else:

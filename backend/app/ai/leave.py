@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from .quantities import normalize
 from .tables import NeedDetail
+from .clauses import sections
 
 TASKS = ("法定年休假按累计工龄有几天？", "公司福利年假按司龄额外增加多少天？")
 CLARIFY = "你想问的是年假、病假还是事假？不同假别的额度和审批要求不同。"
@@ -20,9 +21,20 @@ GENERIC = re.compile(r"(?:请问)?(?:那|如果)?(?:我|我们)?(?:每年|1年|�
 USED = re.compile(r"(?:已经|已|之前)(?:请|休|用)(?:了|过)?(\d{1,3})天")
 
 
+BROAD = re.compile(
+    r"(?:请问|想问一下)?(?:我|我们|员工)?(?:1年|每年|全年|今年|每1年)?(?:总共|一共|最多)?"
+    r"(?:能|可以|有|可)?(?:享受|休|请|有|放|享有)?(?:多少天?|几天|多长时间)(?:的)?(?:假期|假|休假)[呢啊吗?。!]*")
+ASK_TYPE = "你想问的是年假、病假还是其他假期？如果是年假，请告诉我累计工龄和本公司司龄。"
+
+
 def context(question, previous):
     q = normalize(question)
     prev = normalize(previous)
+    if BROAD.fullmatch(prev):
+        if re.fullmatch(r"(?:我说的是|我指的是|是)?(年休?假|婚假|病假|产假|事假)[。!]*", q):
+            return re.search(r"年休?假|婚假|病假|产假|事假", q)[0] + "有多少天？"
+        if WORK.search(q) and SERVICE.search(q) and not OTHER.search(q) and not ANNUAL.search(q):
+            return "年假多少天，" + question
     # Only carry over a pending duration after the user names the leave type.
     if GENERIC.fullmatch(prev) and re.fullmatch(r"(?:我说的是|我是说|就是|是)?年休?假[。!]*", q):
         return "年假，" + previous
@@ -64,6 +76,8 @@ class Request:
 
 def parse(text, original):
     q = normalize(text)
+    if BROAD.fullmatch(q):
+        raise NeedDetail(ASK_TYPE)
     if not ANNUAL.search(q):
         if ((GENERIC.fullmatch(q) and re.search("请|休|假", q)) or
                 re.fullmatch(r"(?:请问)?(?:我)?(?:想要|想|要|可以|能)?请假[吗啊?。!]*", q)):
@@ -78,7 +92,8 @@ def parse(text, original):
             r"提前|流程|审批|材料|证明|申请时间|工资|折算|结转|跨年|兑换|分几次|剩|已休|扣|补偿|"
             r"多久前|要等|办理|几天前|工作日申请|预留|周末|双休|节假日|报销|出差|离职|[?;].+", q):
         return None
-    if re.search("福利年假|法定年休?假", q) and not ("福利" in q and "法定" in q):
+    statutory = bool(re.search("法定年休?假", q) and "福利" not in q)
+    if ("福利年假" in q and "法定" not in q) or (statutory and not WORK.search(q)):
         return None
     days = DAYS.findall(q)
     work, service = WORK.findall(q), SERVICE.findall(q)
@@ -97,7 +112,8 @@ def parse(text, original):
     if days and int(days[0]) == 0:
         raise NeedDetail("请说明计划休几天年假。")
     # A question limited to total working years asks for the statutory band.
-    statutory_only = not used and w is not None and s is None and not days and not re.search("一共|总共|合计|加上", q)
+    statutory_only = not used and w is not None and not days and (
+        statutory or (s is None and not re.search("一共|总共|合计|加上", q)))
     return Request(int(days[0]) if days else None, w, s, not ANNUAL.search(original), statutory_only, int(used[0]) if used else None)
 
 
@@ -125,26 +141,28 @@ def bands(text, index):
     return pairs
 
 
-def select(rows, index):
-    matches = []
-    fallback = []
-    for c in rows:
-        if "[已隐藏]" in c.text:
+def _matching(rows, index):
+    matches, fallback = {}, []
+    for body, refs in sections(rows):
+        if "[已隐藏]" in body:
             continue
-        line = re.sub(r"\s+", "", c.text)
+        line = re.sub(r"\s+", "", body)
         if (STAT if index == 0 else BONUS).search(line):
-            if matches and re.sub(r"\s+", "", matches[0].text) != line:
-                raise NeedDetail("找到多份不同的年假规定，请确认适用的制度版本。")
-            matches = [c]
+            matches.setdefault(line, (body, refs))
         elif (index == 0 and re.search(r"年休?假(?:为|共|每年|每人每年|有|可休)?[一二三四五六七八九十两0-9]+天", line)
               and "福利年假" not in line):
-            fallback.append(c)
-    # A quota in an unfamiliar format can be quoted but never silently added.
+            fallback.append((body, refs))
+    if len(matches) > 1:
+        raise NeedDetail("找到多份不同的年假规定，请确认适用的制度版本。")
     if matches and fallback:
         raise NeedDetail("年假天数还涉及其他条款，请确认适用的制度版本。")
-    if not matches and len(fallback) == 1:
-        return fallback
-    return matches
+    if matches:
+        return next(iter(matches.values()))
+    return fallback[0] if len(fallback) == 1 else ("", [])
+
+
+def select(rows, index):
+    return _matching(rows, index)[1]
 
 
 def value(rules, years):
@@ -152,13 +170,17 @@ def value(rules, years):
 
 
 def summary(req, evidence):
-    statutory = bands(evidence[0].text, 0)
+    stat_text, stat_refs = _matching(evidence, 0)
+    statutory = bands(stat_text, 0)
+    stat_links = "".join(f"[{evidence.index(c)+1}]" for c in stat_refs)
     base = value(statutory, req.work)
     if req.statutory_only:
         if base is None:
             return "当前条款无法确定该工龄对应的天数。"
-        return f"累计工龄 {req.work} 年，按法定年休假条款可休 {base} 天 [1]。如需合计福利年假，请补充本公司司龄。"
-    bonus = bands(evidence[-1].text, 1)
+        return f"累计工龄 {req.work} 年，按法定年休假条款可休 {base} 天 {stat_links}。如需合计福利年假，请补充本公司司龄。"
+    bonus_text, bonus_refs = _matching(evidence, 1)
+    bonus = bands(bonus_text, 1)
+    bonus_links = "".join(f"[{evidence.index(c)+1}]" for c in bonus_refs)
     if not statutory or not bonus or (
             evidence[0].kb_id, evidence[0].doc_id) != (evidence[-1].kb_id, evidence[-1].doc_id):
         return "已找到相关条款，但无法确认两项额度是否适用同一套规则，暂不合计。"
@@ -168,7 +190,7 @@ def summary(req, evidence):
     total = base + extra
     personal = req.work is not None and req.service is not None
     label = "按你提供的年限，全年额度为" if personal else "按这两条规定，全年最多"
-    result = f"{label} {total} 天（法定年休假 {base} 天 [1] + 公司福利年假 {extra} 天 [{len(evidence)}]）。"
+    result = f"{label} {total} 天（法定年休假 {base} 天 {stat_links} + 公司福利年假 {extra} 天 {bonus_links}）。"
     if req.used is not None:
         if not personal:
             return result + "请提供累计工龄和本公司司龄，才能扣除已休天数。"
