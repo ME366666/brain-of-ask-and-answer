@@ -306,7 +306,7 @@ onUnmounted(() => {
   <div class="shell" :class="{ collapsed }" v-else-if="active">
     <WorkspaceSide :bases="bases" :kb="kb" :history="history" :sid="sid" :side="side" :busy="busy"
       @reset="kb=bases[0]?.id || ''; reset()" @select="selectBase" @toggle="toggleSide" @close="side=false" @open="open" @delete="requestDelete"
-      @logout="emit('logout')" @admin="emit('admin',kb===ALL ? bases[1]?.id : kb)"/>
+      @logout="emit('logout')" @admin="emit('admin',kb)"/>
     <dialog ref="deleteDialog" class="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-details"
             @cancel.prevent="cancelDelete" @click.self="cancelDelete">
       <div class="dialog-body">
@@ -341,7 +341,7 @@ onUnmounted(() => {
             <ChartNoAxesColumn :size="17" /><span>用量</span>
           </button>
           <ThemeToggle />
-          <button class="icon-btn act" title="账号与授权" aria-label="账号与授权" :disabled="busy" @click="emit('admin',kb===ALL ? bases[1]?.id : kb)"><Settings2 /></button>
+          <button class="icon-btn act" title="账号与授权" aria-label="账号与授权" :disabled="busy" @click="emit('admin',kb)"><Settings2 /></button>
         </div>
       </header>
       <section class="feed" v-show="rows.length" ref="feed" aria-label="对话记录">

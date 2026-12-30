@@ -3,14 +3,16 @@ import { ArrowLeft } from 'lucide-vue-next'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import DocumentManager from '../components/DocumentManager.vue'
 import KnowledgeBaseManager from '../components/KnowledgeBaseManager.vue'
+import MemberAccessDialog from '../components/MemberAccessDialog.vue'
 import { ref, onMounted } from 'vue'
-import { get, put, remove, patch } from '../api.js'
+import { get, patch } from '../api.js'
 import { token, profile, DEMO } from '../auth.js'
 
 const props = defineProps({initialKb:String})
 const me = ref(null)
 const demo = token.value === DEMO.username
-const bases = ref([]), kb = ref(props.initialKb || 'hr'), target = ref(''), permission = ref('read')
+const bases = ref([]), libraries = ref([]), documents = ref(null), access = ref(null)
+const permissionNotice = ref('')
 const notice = ref(''), error = ref(''), busy = ref(false)
 
 async function load() {
@@ -23,40 +25,31 @@ async function load() {
     me.value = fresh
     profile.value = fresh
     bases.value = allowed
-    if (!demo && fresh.role === 'admin') await listUsers(page.value)
-    if (bases.value.length && !bases.value.some(b => b.id === kb.value)) kb.value = bases.value[0].id
+    const catalog = new Map(allowed.map(item => [item.id, item]))
+    if (!demo && fresh.role === 'admin') {
+      const managed = await get('knowledge-bases/managed')
+      if (current !== token.value) return
+      for (const item of managed) catalog.set(item.id, { ...item, editable: true })
+    }
+    libraries.value = [...catalog.values()]
+    if (fresh.role === 'admin') await listUsers(page.value)
     error.value = ''
   } catch (e) {
     if (e.status !== 401) error.value = e.message
   }
 }
 
-async function grant() { await change('grant') }
-async function revoke() { await change('revoke') }
-
-async function change(kind) {
-  if (busy.value) return
-  notice.value = ''
-  error.value = ''
-  const id = target.value.trim(), kbId = kb.value.trim()
-  if (!kbId) { error.value = '请填写已启用的知识库编号'; return }
-  if (!/^(?:[1-9]\d{0,9}|[a-f0-9]{32})$/.test(id)) { error.value = '请填写目标账号的数字 ID 或 32 位十六进制 ID'; return }
-  const name = (bases.value.find(b => b.id === kbId) || {}).name || kbId
-  busy.value = true
-  try {
-    if (kind === 'grant') {
-      await put('knowledge-bases/' + encodeURIComponent(kbId) + '/members/' + id, { permission: permission.value })
-      notice.value = '已授予 ' + id + ' 对「' + name + '」的 ' + permission.value + ' 权限'
-    } else {
-      await remove('knowledge-bases/' + encodeURIComponent(kbId) + '/members/' + id)
-      notice.value = '已撤销 ' + id + ' 在「' + name + '」上的权限'
-    }
-    await load()
-  } catch (e) {
-    if (e.status === 403) error.value = '需要管理员角色或该库的 manage 权限'
-    else if (e.status === 404) error.value = '用户或知识库不存在，核对 id 后重试'
-    else if (e.status !== 401) error.value = e.message
-  } finally { busy.value = false }
+function showDocuments(library, created = false) {
+  documents.value = { library, created }
+}
+function grantAccess(selection) {
+  permissionNotice.value = ''
+  access.value = selection
+}
+function accessChanged(message) {
+  access.value = null
+  permissionNotice.value = message
+  load()
 }
 
 async function copy() {
@@ -111,8 +104,14 @@ onMounted(load)
         <ThemeToggle/>
       </div>
       <h1>账号与授权</h1>
-      <p>管理账号、角色和知识库授权。文档操作使用授权栏中的知识库编号。</p>
     </header>
+    <p role="alert" v-if="error">{{ error }}</p>
+    <p v-if="permissionNotice" class="ok" role="status">{{ permissionNotice }}</p>
+    <KnowledgeBaseManager v-if="me && !demo" :libraries="libraries" :admin="me.role === 'admin'"
+      :initial-kb="props.initialKb" @changed="load" @documents="showDocuments" @access="grantAccess({library: $event})" />
+    <DocumentManager v-if="documents" v-bind="documents" @close="documents = null" />
+    <MemberAccessDialog v-if="access" v-bind="access" :libraries="libraries" :users="members" :me="me"
+      @changed="accessChanged" @close="access = null" />
 
     <section class="panel">
       <h2>我的账号</h2>
@@ -122,21 +121,21 @@ onMounted(load)
         <dt>账号 ID</dt>
         <dd class="id">{{ me?.id || '—' }} <button class="link" type="button" @click="copy">复制</button></dd>
         <dt>可用知识库</dt>
-        <dd>{{ me?.kb_ids?.length ? me.kb_ids.join('、') : '暂无，需管理员授权' }}</dd>
+        <dd>{{ bases.length ? bases.map(b => b.name).join('、') : '暂无，需管理员授权' }}</dd>
       </dl>
       <p v-if="notice" class="ok" role="status">{{ notice }}</p>
     </section>
 
     <section v-if="!demo && me?.role === 'admin'" class="panel">
       <h2>账号角色 · {{ total }} 人</h2>
-      <p class="tip">管理员可以调整本租户的角色。知识库阅读权限需单独授予。</p>
+      <p class="tip">角色决定谁能管理账号。点击「分配知识库」选择这个人可以使用的资料。</p>
       <div v-for="u in members" :key="u.id" class="acts">
         <strong style="overflow-wrap:anywhere">{{ u.username }}{{ u.id === me.id ? '（我）' : '' }}</strong>
         <span>{{ u.role === 'admin' ? '管理员' : '员工' }}</span>
         <button class="ghost" :disabled="busy" @click="manage(page, u)">
           {{ u.role === 'admin' ? '设为员工' : '设为管理员' }}
         </button>
-        <button class="ghost" :disabled="busy" @click="target = u.id">填入授权栏</button>
+        <button class="ghost" :disabled="busy" @click="grantAccess({user: u})">分配知识库</button>
       </div>
       <div v-if="total > pageSize" class="acts">
         <button :disabled="busy || page === 1" @click="manage(page - 1)">上一页</button>
@@ -145,38 +144,5 @@ onMounted(load)
       </div>
     </section>
     <p v-if="roleNotice" class="ok" role="status">{{ roleNotice }}</p>
-
-    <KnowledgeBaseManager v-if="!demo && me?.role === 'admin'" @changed="load" @select="kb = $event" />
-
-    <section v-if="me && !demo" class="panel">
-      <h2>成员授权</h2>
-      <p class="tip">管理员或被授予 manage 的成员可操作。授权范围限同一租户的内置库和自建库。</p>
-      <div class="row">
-        <label>知识库编号
-          <input v-model="kb" list="kb-ids" :disabled="busy" placeholder="选择或输入知识库编号" maxlength="80" />
-          <datalist id="kb-ids">
-            <option v-for="b in bases" :key="b.id" :value="b.id">{{ b.name }}</option>
-          </datalist>
-        </label>
-        <label>权限
-          <select v-model="permission" :disabled="busy">
-            <option value="read">read · 可查询</option>
-            <option value="manage">manage · 可查询并管成员</option>
-          </select>
-        </label>
-      </div>
-      <p class="tip">列表只显示已授权的库，也可以手动填写知识库编号。</p>
-      <label>目标账号 ID
-        <input v-model="target" :disabled="busy" placeholder="请输入对方在「我的账号」中复制的 ID" maxlength="32" />
-      </label>
-      <div class="acts">
-        <button type="button" :disabled="busy" @click="grant">{{ busy ? '提交中' : '授予' }}</button>
-        <button type="button" class="ghost" :disabled="busy" @click="revoke">撤销该库权限</button>
-      </div>
-      <p class="tip">撤权后，后续请求会重新校验权限，正在生成的答复也会在推送期间复核权限。</p>
-    </section>
-
-    <DocumentManager v-if="me && !demo" :kb="kb.trim()" />
-    <p role="alert" v-if="error">{{ error }}</p>
   </main>
 </template>

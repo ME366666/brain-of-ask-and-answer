@@ -16,7 +16,10 @@ import tempfile
 
 with tempfile.TemporaryDirectory() as temp, TestClient(app) as client:
     config.LOCAL_CORPUS = Path(temp)/"chunks.json"
-    from backend.app.accounts import Membership
+    from backend.app.accounts import Account, Membership
+
+    async def make_admin(uid):
+        await Account.filter(id=uid).update(role="admin")
 
     async def grant(uid):
         await Membership.create(account_id=uid, tenant="demo", kb_id="hr", permission="manage")
@@ -36,9 +39,12 @@ with tempfile.TemporaryDirectory() as temp, TestClient(app) as client:
             config.API_KEY = "mock"
             print(json.dumps(dict(id=req["id"], status=204, body="")), flush=True)
             continue
-        if req["url"] in ("fixture-grant", "fixture-revoke"):
-            client.portal.call(grant if req["url"] == "fixture-grant" else revoke, req["uid"])
+        fixtures = {"fixture-grant": grant, "fixture-revoke": revoke, "fixture-admin": make_admin}
+        if req["url"] in fixtures:
+            client.portal.call(fixtures[req["url"]], req["uid"])
             print(json.dumps(dict(id=req["id"], status=204, body="")), flush=True)
             continue
-        res = client.request(req.get("method", "GET"), req["url"], headers=req["headers"], content=req.get("body"))
+        files = {"file": (req["file"]["name"], req["file"]["text"].encode("utf8"))} if "file" in req else None
+        res = client.request(req.get("method", "GET"), req["url"], headers=req["headers"],
+                             content=req.get("body"), files=files)
         print(json.dumps(dict(id=req["id"], status=res.status_code, body=res.text)), flush=True)
