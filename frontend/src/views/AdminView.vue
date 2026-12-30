@@ -3,7 +3,6 @@ import { ArrowLeft } from 'lucide-vue-next'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import DocumentManager from '../components/DocumentManager.vue'
 import KnowledgeBaseManager from '../components/KnowledgeBaseManager.vue'
-import MemberAccessDialog from '../components/MemberAccessDialog.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { get, patch } from '../api.js'
 import { token, profile, DEMO } from '../auth.js'
@@ -11,15 +10,14 @@ import { token, profile, DEMO } from '../auth.js'
 const me = ref(null)
 const demo = token.value === DEMO.username
 const isAdmin = computed(() => !demo && me.value?.role === 'admin')
-const libraries = ref([]), documents = ref(null), access = ref(null)
-const permissionNotice = ref('')
+const libraries = ref([]), documents = ref(null)
 const notice = ref(''), error = ref(''), busy = ref(false)
 
 function clearManagement() {
   libraries.value = []
   members.value = []
-  access.value = documents.value = null
-  permissionNotice.value = roleNotice.value = ''
+  documents.value = null
+  roleNotice.value = ''
 }
 
 let revision = 0
@@ -51,16 +49,6 @@ async function load() {
 function showDocuments(library, created = false) {
   documents.value = { library, created }
 }
-function grantAccess(selection) {
-  permissionNotice.value = ''
-  access.value = selection
-}
-function accessChanged(message) {
-  access.value = null
-  permissionNotice.value = message
-  load()
-}
-
 async function copy() {
   try {
     await navigator.clipboard.writeText(me.value?.id || '')
@@ -124,12 +112,9 @@ onUnmounted(() => {
     </header>
     <p role="alert" v-if="error">{{ error }}</p>
     <template v-if="isAdmin">
-      <p v-if="permissionNotice" class="ok" role="status">{{ permissionNotice }}</p>
       <KnowledgeBaseManager :libraries="libraries" @changed="load"
-        @documents="showDocuments" @access="grantAccess({library: $event})" />
+        @documents="showDocuments" />
       <DocumentManager v-if="documents" v-bind="documents" @close="documents = null" />
-      <MemberAccessDialog v-if="access" v-bind="access" :libraries="libraries" :users="members" :me="me"
-        @changed="accessChanged" @close="access = null" />
     </template>
 
     <section class="panel">
@@ -145,14 +130,13 @@ onUnmounted(() => {
 
     <section v-if="isAdmin" class="panel">
       <h2>账号角色 · {{ total }} 人</h2>
-      <p class="tip">管理员可以管理账号、知识库和文档。点击「分配知识库」设置成员可查询的资料。</p>
+      <p class="tip">全员都可以提问。管理员还可以管理知识库、文档和账号角色。</p>
       <div v-for="u in members" :key="u.id" class="acts">
         <strong style="overflow-wrap:anywhere">{{ u.username }}{{ u.id === me.id ? '（我）' : '' }}</strong>
         <span>{{ u.role === 'admin' ? '管理员' : '员工' }}</span>
         <button class="ghost" :disabled="busy" @click="manage(page, u)">
           {{ u.role === 'admin' ? '设为员工' : '设为管理员' }}
         </button>
-        <button class="ghost" :disabled="busy" @click="grantAccess({user: u})">分配知识库</button>
       </div>
       <div v-if="total > pageSize" class="acts">
         <button :disabled="busy || page === 1" @click="manage(page - 1)">上一页</button>

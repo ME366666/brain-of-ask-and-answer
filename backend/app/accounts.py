@@ -27,26 +27,15 @@ class Account(Model):
     kb_ids = fields.JSONField(default=list)
 
 
-class Membership(Model):
-    account = fields.ForeignKeyField("models.Account", related_name="memberships")
-    tenant = fields.CharField(max_length=80)
-    kb_id = fields.CharField(max_length=80)
-    permission = fields.CharField(max_length=8)
-
-    class Meta:
-        unique_together = (("account", "tenant", "kb_id"),)
-
-
 async def refresh_access(user):
+    from .services.knowledge_bases import shared_ids
+
     if config.COURSE:
         from .services.course import check_account
         await check_account(user)
-    user.kb_ids = await Membership.filter(account_id=user.id, tenant=user.tenant).order_by(
-        "kb_id").values_list("kb_id", flat=True)
-    if config.COURSE:
-        from .services.course import catalog
-        enabled = {str(k["id"]) for k in await catalog()}
-        user.kb_ids = [k for k in user.kb_ids if k in enabled]
+    # Existing databases may still contain old membership rows. They no longer
+    # participate in access decisions, including for already issued tokens.
+    user.kb_ids = await shared_ids(user.tenant)
 
 
 class LoginSession(Model):

@@ -2,9 +2,16 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, U
 
 from .. import config
 from ..services import library
-from .members import manager
+from ..services.knowledge_bases import BUILTINS, active
+from .users import admin
 
 router = APIRouter(prefix="/api/knowledge-bases/{kb_id}/documents", tags=["文档管理"])
+
+
+async def manager(kb_id: str, actor=Depends(admin)):
+    if kb_id not in BUILTINS.get(actor.tenant, ()) and not await active(actor.tenant).filter(id=kb_id).exists():
+        raise HTTPException(404, "知识库不存在")
+    return actor
 
 
 async def local_manager(kb_id: str, actor=Depends(manager)):

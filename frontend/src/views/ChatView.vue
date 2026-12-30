@@ -43,7 +43,7 @@ watch(preferenceKey, key => {
   preference.value = key && localStorage.getItem(key) === 'extract' ? 'extract' : 'deepseek'
 }, { immediate: true })
 const ready = computed(() => !!access.value?.ready)
-const canUseDeepSeek = computed(() => ready.value && !!health.value?.deepseek_available && !access.value.local_only)
+const canUseDeepSeek = computed(() => ready.value && !!health.value?.deepseek_available)
 const mode = computed(() => health.value?.generation === 'qwen' ? 'qwen'
   : canUseDeepSeek.value ? preference.value : 'extract')
 function chooseMode(value) {
@@ -148,7 +148,7 @@ async function open(item) {
 }
 async function submit(q) {
   if (busy.value) return
-  if (!ready.value) { error.value = '请联系管理员开通问答权限'; return }
+  if (!ready.value) { error.value = '暂无可用资料，请联系管理员添加知识库'; return }
   const question = q.trim()
   if (!question) { error.value = '请填写问题后再发送'; return }
   // A historical single-library session cannot accept an all-access turn.
@@ -218,7 +218,7 @@ async function handleError(e) {
   error.value = e.message
 }
 
-// 权限由后端决定。管理页返回、切回本标签页或请求被拒后重新确认。
+// 管理页返回、切回标签页或查询失败时，同步最新资料和会话。
 let revision = 0
 async function loadAccess(restore=false) {
   const version = ++revision
@@ -248,7 +248,7 @@ async function loadAccess(restore=false) {
     if (version !== revision || e.name === 'AbortError' || e.status === 401) return
     access.value = null; history.value = []
     resetView()
-    error.value = '无法刷新授权，请检查连接后重试'
+    error.value = '无法加载问答服务，请检查连接后重试'
   } finally {
     if (version === revision) {
       const restored = checking.value

@@ -143,7 +143,7 @@ async def across_libraries(w):
         # Local scores are normalized per library. Avoid boosting the first library.
         w.batches[i] = hits, docs
     count = sum(len(docs) for _, docs in w.batches.values())
-    w.move("rerank", f"检索授权资料 · {len(w.batches)} 项 · {count} 个候选片段")
+    w.move("rerank", f"检索资料 · {len(w.batches)} 项 · {count} 个候选片段")
 
 
 async def retrieve(w):

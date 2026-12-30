@@ -1,12 +1,10 @@
 """C 负责会话持久化。只落库最终答复，不保存草稿或推送中的残缺正文。"""
 import uuid
-import hashlib
-import json
 from . import config
 from .services import course
 from fastapi import HTTPException
 from tortoise import Model, fields
-from tortoise.expressions import Subquery
+from tortoise.expressions import Q, Subquery
 from tortoise.transactions import in_transaction
 from .models.document import Feedback
 from .schemas import Ask, Identity, Result, Trace
@@ -33,18 +31,33 @@ class RunLog(Model):
     summary = fields.JSONField()
 
 
-def combined_id(actor):
-    # Changing a grant or upstream mapping invalidates the entire mixed history.
-    scope = sorted((k, config.course_hub_id(actor.tenant_id, k)) for k in set(actor.kb_ids))
-    return "all:" + hashlib.sha256(json.dumps(scope).encode()).hexdigest()
+# A shared conversation follows the tenant catalog as libraries are added.
+# Older installations stored all:<catalog hash>. Keep those conversations
+# available to their original owner, and recheck sources before reuse.
+SHARED_SCOPE = "all:shared"
 
 
-def scope_ids(actor):
-    return [*actor.kb_ids, combined_id(actor)] if actor.kb_ids else actor.kb_ids
+def catalog_scope(actor, prefix=""):
+    allowed = Q(**{prefix + "kb_id__in": actor.kb_ids})
+    if actor.kb_ids:
+        allowed |= Q(**{prefix + "kb_id__startswith": "all:"})
+    return allowed
 
 
 def owned(actor: Identity):
-    return Session.filter(tenant=actor.tenant_id, owner=actor.user_id, kb_id__in=scope_ids(actor))
+    return Session.filter(catalog_scope(actor), tenant=actor.tenant_id, owner=actor.user_id)
+
+
+def accessible_turns(actor: Identity, *, ops=False):
+    turns = Turn.filter(catalog_scope(actor, "session__"), session__tenant=actor.tenant_id)
+    return turns if ops else turns.filter(session__owner=actor.user_id)
+
+
+def source_current(actor, result, source):
+    kb = source["kb_id"]
+    hub = result.get("_hub_bases", {}).get(kb, result.get("_hub_base"))
+    return (source["tenant_id"] == actor.tenant_id and kb in actor.kb_ids
+            and hub == config.course_hub_id(actor.tenant_id, kb))
 
 
 async def load_session(actor: Identity, sid: str, *, lock=False):
@@ -66,7 +79,7 @@ async def delete_session(actor: Identity, sid: str):
         await session.delete()
 
 
-async def recent_context(sid: str, hub_base: str | None = None, *, online=False) -> str:
+async def recent_context(sid: str, hub_base: str | None = None, *, online=False, actor: Identity | None = None) -> str:
     """中断记录保留在时间线，但不占用四轮追问窗口。"""
     recent = []
     query = Turn.filter(session_id=sid)
@@ -78,6 +91,8 @@ async def recent_context(sid: str, hub_base: str | None = None, *, online=False)
                 continue
             # Do not forward a previous library's questions after a mapping change.
             if status != "answered" or turn.result.get("_hub_base") != hub_base:
+                return history_context(recent)
+            if actor and any(not source_current(actor, turn.result, c) for c in turn.result.get("citations", ())):
                 return history_context(recent)
             # Offline questions must never become implicit input to an online request.
             if online and (turn.result.get("agent") or {}).get("mode", turn.result.get("_mode")) != config.GENERATION:
@@ -96,21 +111,19 @@ async def prepare(actor: Identity, ask: Ask):
     stored_id = ask.kb_id
     if ask.kb_id == config.ALL_KB:
         if not actor.kb_ids:
-            raise HTTPException(403, "请联系管理员开通问答权限")
-        if config.DASH_ON and not all(config.online_for(k) for k in actor.kb_ids):
-            raise HTTPException(409, "部分资料仅允许本地处理，请联系管理员启用本地检索。")
+            raise HTTPException(403, "暂无可用资料，请联系管理员添加知识库")
         scopes = tuple(sorted(set(actor.kb_ids)))
-        stored_id = combined_id(actor)
+        stored_id = SHARED_SCOPE
     else:
         authorize(actor, ask.kb_id)
     online = config.request_online(dict(mode=ask.mode, scopes=scopes, kb_id=ask.kb_id))
     if ask.mode == "deepseek" and (not online or config.GENERATION != "deepseek" or not config.API_KEY):
-        raise HTTPException(409, "此知识库当前无法使用 DeepSeek，请切换到离线模式。")
+        raise HTTPException(409, "服务端未启用 DeepSeek，请切换到离线模式。")
     if ask.mode == "extract" and config.DASH_ON:
         raise HTTPException(409, "百炼检索环境不支持离线运行，请使用双库正式入口。")
     if ask.session_id:
         session = await load_session(actor, ask.session_id)
-        if session.kb_id != stored_id:
+        if session.kb_id != stored_id and not (scopes and session.kb_id.startswith("all:")):
             raise HTTPException(409, "切换知识库后请新建会话")
     else:
         async with in_transaction():
@@ -118,7 +131,8 @@ async def prepare(actor: Identity, ask: Ask):
                                            owner=actor.user_id, kb_id=stored_id, title=ask.question[:40])
             if config.COURSE:
                 await course.new_session(session)
-    previous = await recent_context(session.id, config.course_hub_id(actor.tenant_id, session.kb_id), online=online)
+    previous = await recent_context(session.id, config.course_hub_id(actor.tenant_id, session.kb_id),
+                                    online=online, actor=actor)
     return dict(mode=config.GENERATION if online else "extract", managed_corpus=True, actor=actor, session_id=session.id, kb_id=ask.kb_id, scopes=scopes,
                 request_id=uuid.uuid4().hex, question=ask.question, previous=previous,
                 rounds=0, used=0, reason="")

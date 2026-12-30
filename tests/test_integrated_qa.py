@@ -1,8 +1,8 @@
-"""在禁用演示账号的情况下，联测 JWT、跨轮检索、证据追踪和撤权。"""
+"""在禁用演示账号的情况下，联测 JWT、跨轮检索、证据追踪和会话隔离。"""
 from backend.app import accounts, config, retrieval
 
 
-def test_jwt_followup_trace_and_revocation(client, monkeypatch):
+def test_jwt_followup_trace_and_isolation(client, monkeypatch):
     monkeypatch.setattr(accounts, "ALLOW_DEMO", False)
     monkeypatch.setattr(config, "RETRIEVAL_ENGINE", "baseline")
     assert client.get("/api/knowledge-bases").status_code == 401
@@ -15,15 +15,9 @@ def test_jwt_followup_trace_and_revocation(client, monkeypatch):
         assert login.status_code == 200
         return created.json()["id"], {"Authorization": "Bearer " + login.json()["access_token"]}
 
-    owner_id, owner = signup("integration-owner")
+    _, owner = signup("integration-owner")
     reader_id, reader = signup("integration-reader")
 
-    async def promote():
-        await accounts.Account.filter(id=owner_id).update(role="admin")
-
-    client.portal.call(promote)
-    membership = "/api/knowledge-bases/hr/members/" + reader_id
-    assert client.put(membership, headers=owner, json={"permission": "read"}).status_code == 200
     calls = []
     retrieve = retrieval.retrieve
 
@@ -44,11 +38,10 @@ def test_jwt_followup_trace_and_revocation(client, monkeypatch):
     assert any("试用期员工" in q and "年假" in q and "提前" in q for _, _, q in calls)
     trace = "/api/requests/" + answer["request_id"]
     assert client.get(trace, headers=reader).json()["trace"] == answer["trace"]
-    assert client.delete(membership, headers=owner).status_code == 204
     count = len(calls)
-    assert client.post("/api/chat", headers=reader, json=followup).status_code == 403
+    assert client.post("/api/chat", headers=owner, json=followup).status_code == 404
     assert len(calls) == count
-    assert client.get(trace, headers=reader).status_code == 404
-    assert client.get("/api/citations/" + answer["request_id"] + "/1", headers=reader).status_code == 404
+    assert client.get(trace, headers=owner).status_code == 404
+    assert client.get("/api/citations/" + answer["request_id"] + "/1", headers=owner).status_code == 404
     assert client.post("/api/auth/logout", headers=reader).status_code == 204
     assert client.get("/api/auth/me", headers=reader).status_code == 401

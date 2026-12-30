@@ -14,7 +14,7 @@ from ..accounts import Account
 from ..models.document import Document, DocumentJob
 from ..schemas import Chunk, SearchIn
 from .documents import DocumentError, FORMATS, clean, MAX_BYTES, parse_document
-from .knowledge_bases import ensure_grantable
+from .knowledge_bases import ensure_active
 
 
 def scope(tenant, kb):
@@ -66,7 +66,7 @@ async def upload(actor, kb, file, tasks=None):
     if not data:
         raise HTTPException(422, "文件为空")
     async with in_transaction():
-        await ensure_grantable(actor.tenant, kb)
+        await ensure_active(actor.tenant, kb)
         job = await DocumentJob.create(tenant=actor.tenant, kb_id=kb, name=name, doc_id=uuid4().hex)
     if tasks is not None:
         tasks.add_task(process, job, data, actor.id)
@@ -99,7 +99,7 @@ async def process(job, data, actor_id, synchronous=False):
         if not config.BGE_COURSE:
             await asyncio.to_thread(index_chunks, tenant, kb, await rows(tenant, kb), chunks)
         async with in_transaction():
-            await ensure_grantable(tenant, kb)
+            await ensure_active(tenant, kb)
             actor = await Account.filter(id=actor_id, tenant=tenant, active=True).first()
             if not actor or actor.role != "admin":
                 raise DocumentError("access_revoked")

@@ -67,7 +67,9 @@ def test_upload_index_delete(client):
     doc=client.post(url,headers=headers,files={"file":("设备.xlsx",book())})
     assert doc.status_code==202 and doc.json()["chunk_count"]==2
     body={"kb_id":kb,"question":"ERR-0099 影响采集吗？"}
-    assert client.post("/api/chat",json=body).status_code==403
+    shared = client.post("/api/chat", json=body).json()
+    assert "影响采集：否" in shared["answer"]
+    assert client.post("/api/chat", json=body, headers={"Authorization":"Bearer demo-other"}).status_code == 403
     answer=client.post("/api/chat",headers=headers,json=body).json()
     assert "影响采集：否" in answer["answer"]
     rid=answer["request_id"]
@@ -94,7 +96,10 @@ def test_agent_followup_and_scope(client):
     assert data["location"]=="故障代码 · 第7行"
     assert all(p["doc_id"]==data["doc_id"] for p in data["passages"])
     assert client.get(link,headers={"Authorization":"Bearer demo-other"}).status_code==404
-    assert client.post("/api/chat",json=dict(kb_id="enterprise",question="ERR-3011"),headers={"Authorization":"Bearer demo-bob"}).status_code==403
+    other = {"Authorization": "Bearer demo-bob"}
+    assert client.get(link, headers=other).status_code == 404
+    response = client.post("/api/chat", json=dict(kb_id="enterprise", question="ERR-3011 是什么意思？"), headers=other)
+    assert response.json()["status"] == "answered"
 
 
 def test_partial_only_supported_parts(client):
@@ -110,7 +115,7 @@ def test_missing_condition_or_ambiguous_boundary(client,question):
     assert answer["agent"]["outcome"]=="clarify" and not answer["citations"]
 
 
-def test_new_library_and_access_revocation(client):
+def test_enterprise_access_without_assignment(client):
     data={"username":"tenant-manager","password":"temporary-test-only"}
     uid=client.post("/api/auth/register",json=data).json()["id"]
     async def promote():
@@ -120,14 +125,10 @@ def test_new_library_and_access_revocation(client):
     root="/api/knowledge-bases/enterprise"
     docs=client.get(root+"/documents",headers=auth).json()
     assert docs["total"]==4 and sum(x["chunk_count"] for x in docs["items"])==125
-    grant=root+"/members/"+uid
-    assert client.put(grant,json={"permission":"read"},headers=auth).status_code==200
     q={"kb_id":"enterprise","question":"ERR-5021 怎么处理？整机质保多久？"}
     a=client.post("/api/chat",headers=auth,json=q).json()
     assert len(a["citations"])==2 and {c["title"].split(".")[-1] for c in a["citations"]}=={"pdf","xlsx"}
-    assert client.delete(grant,headers=auth).status_code==204
-    assert client.get(f"/api/citations/{a['request_id']}/1",headers=auth).status_code==404
-    assert client.post("/api/chat",headers=auth,json=q).status_code==403
+    assert client.get(f"/api/citations/{a['request_id']}/1",headers=auth).status_code==200
 
 
 @pytest.mark.parametrize("global_mode", [False, True])
@@ -135,7 +136,6 @@ def test_enterprise_generation_policy(client, monkeypatch, global_mode):
     from backend.app import deepseek
     monkeypatch.setattr(config, "GENERATION","deepseek")
     monkeypatch.setattr(config, "BGE_COURSE", global_mode)
-    monkeypatch.setattr(config, "DEEPSEEK_KBS", {"*"})
     monkeypatch.setattr(config, "API_KEY", "mock")
     seen=[]
     async def draft(q,docs,budget):
@@ -149,10 +149,7 @@ def test_enterprise_generation_policy(client, monkeypatch, global_mode):
     monkeypatch.setattr(deepseek,"audit",audit)
     reply=client.post("/api/chat",json={"kb_id":"enterprise","question":"ERR-3011 是什么？"}).json()
     assert reply["status"]=="answered" and "RS485 通信超时" in reply["answer"]
-    if global_mode:
-        assert seen == ["draft", "audit"] and reply["agent"]["mode"] == "deepseek"
-    else:
-        assert seen == [] and reply["agent"]["mode"] == "extract"
+    assert seen == ["draft", "audit"] and reply["agent"]["mode"] == "deepseek"
     assert reply["agent"]["calls"] == 0
 
 
@@ -191,29 +188,17 @@ def test_course_table_scope(monkeypatch):
     assert work.evidence == [rows[0]]
 
 
-def test_dual_deepseek_requires_explicit_public_library(monkeypatch):
+@pytest.mark.parametrize("kb", ["206", "207", "208", "209", "917", "enterprise", "__all__"])
+def test_all_libraries_share_the_same_ai_mode(monkeypatch, kb):
     monkeypatch.setattr(config, "BGE_COURSE", True)
-    monkeypatch.setattr(config, "ENTERPRISE_ID", "209")
-    monkeypatch.setattr(config, "GENERATION", "deepseek")
-    monkeypatch.setattr(config, "DEEPSEEK_KBS", {"209", "210"})
-    monkeypatch.setattr(config, "API_KEY", "mock")
-    assert not config.online_for("209")
-    assert not config.online_for("207")
-    assert config.online_for("210")
-    monkeypatch.setattr(config, "API_KEY", "")
-    assert not config.online_for("210")
-
-
-def test_all_dual_libraries_use_deepseek(monkeypatch):
-    monkeypatch.setattr(config, "BGE_COURSE", True)
-    monkeypatch.setattr(config, "DEEPSEEK_KBS", {"*"})
     monkeypatch.setattr(config, "ENTERPRISE_ID", "209")
     monkeypatch.setattr(config, "API_KEY", "mock")
     monkeypatch.setattr(config, "GENERATION", "deepseek")
-    assert all(config.online_for(k) for k in ("206", "207", "208", "209", "917"))
-    assert not config.online_for(None)
+    state = dict(kb_id=kb, scopes=("206", "209", "917") if kb == "__all__" else ())
+    assert config.request_online(state)
+    assert not config.request_online(dict(state, mode="extract"))
     monkeypatch.setattr(config, "API_KEY", "")
-    assert not config.online_for("209")
+    assert not config.request_online(state)
     monkeypatch.setattr(config, "API_KEY", "mock")
     monkeypatch.setattr(config, "GENERATION", "extract")
-    assert not config.online_for("206")
+    assert not config.request_online(state)

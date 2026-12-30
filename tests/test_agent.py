@@ -60,7 +60,6 @@ def test_scoped_retry_success(client, monkeypatch):
 
 
 def test_online_all_libraries(client, monkeypatch):
-    monkeypatch.setattr(config, "online_for", lambda kb: kb in {"hr", "fixture", "enterprise"})
     plan = {"tasks": ["婚假有多少天？", "ERR-3011 是什么意思？"], "clarify": False}
     claims = [{"source": 1, "quote": "享受婚假 13 天", "answer": "享受婚假 13 天。"},
               {"source": 2, "quote": "RS485 通信超时", "answer": "RS485 通信超时。"}]
@@ -179,10 +178,10 @@ def test_switch_mode_and_history(client, monkeypatch):
     assert [t["result"]["agent"]["mode"] for t in history] == ["extract","deepseek","extract"]
 
 
-def test_reject_invalid_or_unauthorized_modes_before_session_creation(client, monkeypatch):
+def test_reject_invalid_or_unconfigured_modes_before_session_creation(client, monkeypatch):
     calls = provider(monkeypatch, [])
     monkeypatch.setattr(config, "BGE_COURSE", True)
-    monkeypatch.setattr(config, "DEEPSEEK_KBS", {"207"})
+    monkeypatch.setattr(config, "API_KEY", "")
     body = {"question":"年假如何申请？", "kb_id":"fixture"}
     before = client.get("/api/sessions").json()
     for mode, code in [("deepseek",409),("unknown",422)]:

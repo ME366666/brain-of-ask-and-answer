@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 import httpx
 import uvicorn
 from fastapi.testclient import TestClient
-from scripts.check_dual_qa import accounts, app, config
+from scripts.check_dual_qa import app, config
 
 
 def main():
@@ -19,14 +19,9 @@ def main():
         kb = config.ENTERPRISE_ID
         for i in range(20):
             creds = dict(username="load"+secrets.token_hex(6), password=secrets.token_urlsafe(20))
-            uid = c.post("/api/auth/register", json=creds).json()["data"]["id"]
+            assert c.post("/api/auth/register", json=creds).json()["code"] == "200"
             token = c.post("/api/auth/login", json=creds).json()["data"]["access_token"]
 
-            async def grant():
-                await accounts.Membership.create(account_id=uid, tenant="demo", kb_id=kb, permission="read")
-                await accounts.Membership.create(account_id=uid, tenant="demo", kb_id="207", permission="read")
-
-            c.portal.call(grant)
             clients.append({"token": token})
         # Check a genuine semantic query in a second scope.
         result = c.post("/api/chat", headers=clients[0],

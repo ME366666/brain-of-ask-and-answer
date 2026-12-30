@@ -110,3 +110,5 @@ def test_mapped_chat_history_and_evaluation(client, mapped, monkeypatch):
     for mapping in ({}, {"demo": {"207": str(uuid4())}}):
         monkeypatch.setattr(config, "TASK1_BASES", mapping)
         assert client.get(path).status_code == 409
+        redacted = client.get(f"/api/sessions/{sid}/messages").json()[0]["result"]
+        assert redacted["status"] == "refused" and not redacted["citations"]

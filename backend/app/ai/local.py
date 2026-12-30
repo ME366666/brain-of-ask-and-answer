@@ -222,7 +222,7 @@ def rank_candidates(question: str, candidates: list[Chunk], *, hits: SearchOut |
 def rerank(question: str, candidates: list[Chunk], *, hits: SearchOut | None = None, rerank_enabled=True, online=None) -> list[Chunk]:
     ranked = rank_candidates(question, candidates, hits=hits) if rerank_enabled else candidates
     if online is None:
-        online = ranked and config.online_for(ranked[0].kb_id)
+        online = config.request_online({})
     limit = 2 if online else 1
     if hits is not None and config.RETRIEVAL_ENGINE == "bge" and config.MODE == "local":
         from . import semantic_gate, relevance, sufficiency

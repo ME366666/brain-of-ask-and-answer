@@ -37,8 +37,6 @@ def probe():
         key = created_base.json()["id"]
         path = catalog + "/" + key
         client.patch(path, json={"name": "Renamed"}).raise_for_status()
-        member = "/api/knowledge-bases/hr/members/" + uid
-        client.put(member, json={"permission": "read"}).raise_for_status()
         reply = client.post("/api/chat", json={"kb_id": "hr", "question": "年假怎么请"})
         reply.raise_for_status()
         result = reply.json()
@@ -49,19 +47,18 @@ def probe():
     # Close and reopen the ASGI lifespan and database connection pool.
     with TestClient(app) as client:
         login(client)
-        assert set(client.get("/api/auth/me").json()["kb_ids"]) == {"hr", key}
+        assert set(client.get("/api/auth/me").json()["kb_ids"]) == {"hr", "enterprise", "fixture", key}
         assert client.get(catalog + "/managed").json() == [
             {"id": key, "name": "Renamed", "description": ""}]
         client.delete(path).raise_for_status()
         assert client.get(history).json()[0]["result"] == result
         assert client.get(citation).json() == result["citations"][0]
-        client.delete(member).raise_for_status()
 
     with TestClient(app) as client:
         login(client)
-        assert client.get("/api/knowledge-bases").json() == []
-        assert client.get(history).status_code == client.get(citation).status_code == 404
-    print("MySQL persistence OK: login, membership, messages, citations, revocation")
+        assert {row["id"] for row in client.get(catalog).json()} == {"hr", "fixture", "enterprise"}
+        assert client.get(history).status_code == client.get(citation).status_code == 200
+    print("MySQL persistence OK: login, shared catalog, messages, citations, retirement")
 
 
 def main():

@@ -70,7 +70,7 @@ def test_failed_jobs_never_publish(client, upload_target, monkeypatch, failure):
         monkeypatch.setattr(library, "index_chunks", error)
     if failure == "access_revoked":
         async def revoke():
-            # The creator still has its original membership after demotion.
+            # Demotion removes document administration even though the library remains readable.
             await set_role("employee")
         def finish(*args):
             client.portal.call(revoke)

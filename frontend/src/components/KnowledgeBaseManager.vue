@@ -1,11 +1,11 @@
 <script setup>
 import { ref } from 'vue'
-import { Folder, Pencil, Plus, Upload, Users } from 'lucide-vue-next'
+import { Folder, Pencil, Plus, Upload } from 'lucide-vue-next'
 import { patch, post, remove } from '../api.js'
 import AdminDialog from './AdminDialog.vue'
 
 defineProps({ libraries: Array })
-const emit = defineEmits(['changed', 'documents', 'access'])
+const emit = defineEmits(['changed', 'documents'])
 const draft = ref(null), busy = ref(false), error = ref(''), notice = ref('')
 
 function edit(item) {
@@ -17,7 +17,7 @@ async function submit(retire = false) {
   if (busy.value || !draft.value) return
   const { id, name, description } = draft.value
   if (!retire && !name.trim()) return
-  if (retire && !window.confirm('确认停用「' + draft.value.originalName + '」？所有成员会失去访问权限，文档将被移除，无法在页面恢复。')) return
+  if (retire && !window.confirm('确认停用「' + draft.value.originalName + '」？此库将停止参与问答，文档将被移除，无法在页面恢复。')) return
   busy.value = true
   error.value = ''
   const path = 'knowledge-bases'
@@ -45,7 +45,7 @@ async function submit(retire = false) {
       <h2>知识库管理</h2>
       <button class="primary new-library" @click="edit()"><Plus :size="16" />新建知识库</button>
     </div>
-    <p class="tip">上传文档来补充知识。需要让其他人使用时，再设置成员权限。</p>
+    <p class="tip">资料入库后，全员都可以直接提问。使用 DeepSeek 时，问题和相关资料片段会发送至 DeepSeek。</p>
     <p v-if="notice" class="ok" role="status">{{ notice }}</p>
     <p v-if="!libraries.length" class="hint">还没有知识库，点击「新建知识库」开始。</p>
     <article v-for="item in libraries" :key="item.id" class="kb-row">
@@ -59,7 +59,6 @@ async function submit(retire = false) {
       </div>
       <div class="kb-tools">
         <button class="ghost upload-docs" @click="emit('documents', item)"><Upload :size="15" />上传文档</button>
-        <button class="ghost member-access" @click="emit('access', item)"><Users :size="15" />成员权限</button>
         <button v-if="item.editable" class="icon-btn edit-library" title="编辑知识库" :aria-label="'编辑「' + item.name + '」'"
                 @click="edit(item)"><Pencil /></button>
       </div>
@@ -75,7 +74,7 @@ async function submit(retire = false) {
           <textarea v-model="draft.description" placeholder="简单介绍这里存放哪些资料" rows="3"
                     maxlength="1000" :disabled="busy"></textarea>
         </label>
-        <p class="tip" v-if="!draft.id">创建后你可以直接上传文档，稍后再添加成员。</p>
+        <p class="tip" v-if="!draft.id">创建后可直接上传文档，入库后自动对全员开放。</p>
         <p v-if="error" role="alert">{{ error }}</p>
         <div class="admin-actions">
           <button v-if="draft.id" type="button" class="link danger" :disabled="busy" @click="submit(true)">停用知识库</button>
