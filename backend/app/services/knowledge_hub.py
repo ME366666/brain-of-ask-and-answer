@@ -3,7 +3,10 @@ import asyncio
 from uuid import UUID
 
 import httpx
+from fastapi import HTTPException
 from pydantic import BaseModel, Field
+
+from .documents import mask_passwords
 
 from .. import config
 from ..schemas import Hit, SearchOut
@@ -50,6 +53,51 @@ async def catalog(http):
     response = await http.get("knowledge/bases")
     response.raise_for_status()
     return {str(UUID(row["id"])): row["name"] for row in response.json()}
+
+
+class DocumentMeta(BaseModel):
+    id: UUID
+    knowledge_base_id: UUID
+    title: str
+    status: str
+    total_chunks: int = 0
+    content: str | None = None
+
+
+async def read_documents(base: str, key: str | None = None):
+    """Return only the fields needed by the reader, never upstream paths or raw metadata."""
+    if key is not None:
+        try:
+            key = str(UUID(key))
+        except ValueError:
+            raise HTTPException(404, "文档不存在") from None
+    path = f"knowledge/documents/{key}" if key else f"knowledge/bases/{base}/documents"
+    try:
+        async with client() as http:
+            response = await http.get(path)
+            if response.status_code == 404:
+                raise HTTPException(404, "知识中枢文档或知识库不存在")
+            response.raise_for_status()
+            data = response.json()
+        if key:
+            doc = DocumentMeta.model_validate(data)
+            if (str(doc.knowledge_base_id) != base or str(doc.id) != key
+                    or doc.status != "completed" or not doc.content):
+                raise HTTPException(404, "文档不存在或尚未解析完成")
+            return dict(id=key, name=doc.title, source="parsed", text=mask_passwords(doc.content))
+        if not isinstance(data, list):
+            raise ValueError("Unexpected document list")
+        items = []
+        for row in data:
+            doc = DocumentMeta.model_validate(row)
+            if str(doc.knowledge_base_id) != base:
+                raise ValueError("Unexpected knowledge base")
+            if doc.status == "completed":
+                items.append(dict(id=str(doc.id), name=doc.title, status="ready",
+                                  chunk_count=doc.total_chunks, error_code=None))
+        return items
+    except (httpx.HTTPError, ValueError, TimeoutError):
+        raise HTTPException(502, "暂时无法读取知识中枢，请检查第一组服务") from None
 
 
 async def parent(http, child):

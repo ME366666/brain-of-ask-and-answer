@@ -1108,7 +1108,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/BaseInfo"
+                    "$ref": "#/components/schemas/ManagedBase"
                   },
                   "type": "array",
                   "title": "Response Managed Api Knowledge Bases Managed Get"
@@ -2074,6 +2074,38 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "ManagedBase": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Description",
+            "default": ""
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "from_hub": {
+            "type": "boolean",
+            "title": "From Hub",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "id"
+        ],
+        "title": "ManagedBase"
       },
       "Page": {
         "properties": {
