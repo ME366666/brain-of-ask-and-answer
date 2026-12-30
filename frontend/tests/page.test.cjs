@@ -424,3 +424,29 @@ test('新库无需分配即可共享，维护功能仍限管理员使用', async
   assert.doesNotMatch(one('.admin').textContent, /知识库|晋升规则|上传文档|成员权限/)
   assert.match(one('.admin').textContent, /员工/)
 })
+
+test('全库问答支持连续住宿核算和展示模式', async () => {
+  const w = page()
+  const { one, all, wait, click, fill } = controls(() => w)
+  await wait(() => all('.gate .link')[1])
+  all('.gate .link')[1].click()
+  await wait(() => one('footer textarea'))
+  assert.equal(one('footer select'), null)
+  for (const [i, [q, sum]] of [
+    ['普通员工去北京住5晚，每晚600元', '2500 元'],
+    ['如果我是经理呢？', '3000 元'],
+    ['再住两晚', '4200 元'],
+  ].entries()) {
+    await wait(() => !one('.new').disabled)
+    fill(one('footer textarea'), q)
+    click('footer button[type=submit]')
+    await wait(() => all('.estimate')[i]?.textContent.includes(sum))
+  }
+  await wait(() => !one('.new').disabled)
+  all('.estimate button')[2].click()
+  await wait(() => one('footer textarea').value.includes('7晚'))
+  click('[aria-label="展示模式"]')
+  await wait(() => one('.shell.present'))
+  w.dispatchEvent(new w.KeyboardEvent('keydown', {key:'Escape'}))
+  await wait(() => !one('.shell.present'))
+})

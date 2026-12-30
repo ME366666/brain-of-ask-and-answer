@@ -906,6 +906,55 @@
         }
       }
     },
+    "/api/knowledge-bases/{kb_id}/documents/analysis/quality": {
+      "get": {
+        "tags": [
+          "文档管理"
+        ],
+        "summary": "Quality",
+        "description": "Aggregate per-library activity without exposing individual questions or accounts.",
+        "operationId": "quality_api_knowledge_bases__kb_id__documents_analysis_quality_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kb Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/knowledge-bases": {
       "get": {
         "tags": [
@@ -1265,6 +1314,17 @@
     "schemas": {
       "AgentReport": {
         "properties": {
+          "conditions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conditions"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/Step"

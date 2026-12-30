@@ -53,6 +53,7 @@ class Step(DTO):
 
 
 class AgentReport(DTO):
+    conditions: str | None = None
     steps: list[Step]
     calls: int
     tokens: int

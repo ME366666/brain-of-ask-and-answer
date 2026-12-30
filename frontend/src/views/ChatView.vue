@@ -3,7 +3,7 @@ import { ref, computed, nextTick, watch, onMounted, onUnmounted } from 'vue'
 import { get, ask, put, remove } from '../api.js'
 import { profile } from '../auth.js'
 
-import { ChartNoAxesColumn, PanelLeft, Settings2, X } from 'lucide-vue-next'
+import { ChartNoAxesColumn, PanelLeft, Settings2, X, Monitor, Printer } from 'lucide-vue-next'
 import PassageDialog from '../components/PassageDialog.vue'
 import WorkspaceSide from '../components/WorkspaceSide.vue'
 import WelcomePanel from '../components/WelcomePanel.vue'
@@ -12,6 +12,17 @@ import QueryComposer from '../components/QueryComposer.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 
 const dialog = ref()
+const present = ref(false)
+let draft=null
+function edit(text){
+  if (busy.value || (input.value && !confirm('替换当前输入的草稿？'))) return
+  input.value=text
+  nextTick(()=>composer.value?.focus())
+}
+function printChat(){window.print()}
+function keys(e){if(e.key==='Escape') present.value=false}
+onMounted(()=>window.addEventListener('keydown',keys))
+onUnmounted(()=>window.removeEventListener('keydown',keys))
 const labels = {answered:'已回答', refused:'依据不足', timeout:'请求超时', interrupted:'已中断',
   unavailable:'暂不可用', budget:'达到处理上限'}
 const props = defineProps({ active: Boolean })
@@ -174,6 +185,7 @@ async function submit(q) {
   } catch(e) {
     turn.progress=''
     if (!turn.result.status) {
+      if (!input.value && !e.status && rows.value.includes(turn)) input.value=question
       turn.result = {status:'interrupted', answer:'本轮已中断，请重试。', citations:[]}
       if (sid.value && !e.status && e.name !== 'AbortError') {
         try { await refresh() } catch (refreshError) { await handleError(refreshError) }
@@ -215,7 +227,7 @@ async function source(turn,index,locate=false) {
 async function handleError(e) {
   if (e.status === 401 || e.name === 'AbortError') return
   if ([403, 404].includes(e.status)) await loadAccess(!busy.value)
-  error.value = e.message
+  error.value = e instanceof TypeError || e.message==='Failed to fetch' ? '网络连接中断，请恢复连接后重试。' : e.message
 }
 
 // 管理页返回、切回标签页或查询失败时，同步最新资料和会话。
@@ -234,7 +246,7 @@ async function loadAccess(restore=false) {
     history.value = scope.ready ? sessions : []
     if (!scope.ready || (previousId && previousId === sid.value && !current.value)) resetView()
     error.value = ''
-    if (firstLoad || restore) {
+    if (firstLoad || restore || draft) {
       firstLoad = false
       const saved = savedView()
       if (saved?.sid && saved.user === profile.value?.id) {
@@ -243,9 +255,15 @@ async function loadAccess(restore=false) {
         else resetView()
       }
     }
-    if (version===revision) remember()
+    if (version===revision) {
+      if (scope.ready && draft && draft.owner===preferenceKey.value && draft.sid===sid.value && !input.value) input.value=draft.text
+      draft=null
+      remember()
+    }
   } catch (e) {
     if (version !== revision || e.name === 'AbortError' || e.status === 401) return
+    if (!e.status && input.value) draft={text:input.value,sid:sid.value,owner:preferenceKey.value}
+    if (e.status) draft=null
     access.value = null; history.value = []
     resetView()
     error.value = '无法加载问答服务，请检查连接后重试'
@@ -276,7 +294,7 @@ onUnmounted(() => {
 
 <template>
   <p v-if="active && checking" class="loading" role="status">正在加载会话…</p>
-  <div class="shell" :class="{ collapsed }" v-else-if="active">
+  <div class="shell" :class="{ collapsed:collapsed||present, present }" v-else-if="active">
     <WorkspaceSide :history="history" :sid="sid" :side="side" :busy="busy"
       @reset="reset" @toggle="toggleSide" @close="side=false" @open="open" @delete="requestDelete"
       @logout="emit('logout')" @admin="emit('admin')"/>
@@ -313,13 +331,15 @@ onUnmounted(() => {
           <button class="usage-btn" v-if="health?.agentic" @click="showUsage" title="我的用量" aria-label="我的用量">
             <ChartNoAxesColumn :size="17" /><span>用量</span>
           </button>
+          <button class="icon-btn" aria-label="展示模式" :aria-pressed="present" title="展示模式 · Esc 退出" @click="present=!present"><Monitor :size="18"/></button>
+          <button v-if="rows.length" class="icon-btn" aria-label="打印会话" :disabled="busy" title="打印或保存为 PDF" @click="printChat"><Printer :size="18"/></button>
           <ThemeToggle />
           <button class="icon-btn act" title="设置" aria-label="设置" :disabled="busy" @click="emit('admin')"><Settings2 /></button>
         </div>
       </header>
       <section class="feed" v-show="rows.length" ref="feed" aria-label="对话记录">
         <MessageTurn v-for="(turn,i) in rows" :key="i" :turn="turn" :steps="steps" :labels="labels"
-          @rate="rate" @source="source" :busy="busy" :current-mode="mode" @offline="chooseMode('extract')" />
+          @edit="edit" :latest="i===rows.length-1" @rate="rate" @source="source" :busy="busy" :current-mode="mode" @offline="chooseMode('extract')" />
       </section>
       <WelcomePanel :empty="!rows.length" :ready="ready" :samples="access?.examples || []" :busy="busy"
         @ask="submit" @refresh="loadAccess()">

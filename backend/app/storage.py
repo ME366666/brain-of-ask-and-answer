@@ -10,6 +10,7 @@ from .models.document import Feedback
 from .schemas import Ask, Identity, Result, Trace
 from .identity import authorize
 from .ai.queries import history_context
+from .ai import leave
 
 class Session(Model):
     id = fields.CharField(max_length=32, primary_key=True)
@@ -90,12 +91,20 @@ async def recent_context(sid: str, hub_base: str | None = None, *, online=False,
             if status == "interrupted":
                 continue
             # Do not forward a previous library's questions after a mapping change.
-            if status != "answered" or turn.result.get("_hub_base") != hub_base:
+            if turn.result.get("_hub_base") != hub_base:
                 return history_context(recent)
             if actor and any(not source_current(actor, turn.result, c) for c in turn.result.get("citations", ())):
                 return history_context(recent)
             # Offline questions must never become implicit input to an online request.
             if online and (turn.result.get("agent") or {}).get("mode", turn.result.get("_mode")) != config.GENERATION:
+                return history_context(recent)
+            if status != "answered":
+                # Retain only a pending leave duration, not a refused prompt.
+                info = turn.result.get("agent") or {}
+                if not recent and info.get("outcome") == "clarify" and turn.result.get("answer") == leave.CLARIFY:
+                    days = leave.DAYS.search(leave.normalize(turn.question))
+                    if days:
+                        return f"请假{days[1]}天"
                 return history_context(recent)
             recent.append(turn)
             if len(recent) == 4:

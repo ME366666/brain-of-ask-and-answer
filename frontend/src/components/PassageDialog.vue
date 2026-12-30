@@ -42,16 +42,15 @@ defineExpose({ open })
 
 <style scoped>
 dialog {
-  width: min(640px, 94vw);
-  max-height: 82dvh;
+  width:min(510px,96vw); margin:0 0 0 auto; height:100dvh; max-height:100dvh;
   border: 0;
-  border-radius: 18px;
+  border-radius:18px 0 0 18px;
   color: inherit;
   padding: 0 22px 22px;
   overflow-wrap: anywhere;
 }
 dialog::backdrop {
-  background: #14151c4a;
+  background: #14151c24;
 }
 .bar {
   display: flex;

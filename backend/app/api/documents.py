@@ -46,3 +46,46 @@ async def detail(kb_id: str, key: str, actor=Depends(local_manager)):
 @router.delete("/{key}", status_code=204)
 async def delete(kb_id: str, key: str, actor=Depends(local_manager)):
     await library.discard(actor.tenant, kb_id, key)
+
+
+@router.get("/analysis/quality")
+async def quality(kb_id: str, actor=Depends(local_manager)):
+    """Aggregate per-library activity without exposing individual questions or accounts."""
+    import re
+    from collections import Counter
+    from tortoise.expressions import Q
+    from ..storage import Turn
+    from ..models.document import Feedback
+
+    docs = await library.inventory(actor.tenant, kb_id)
+    chunks = await library.rows(actor.tenant, kb_id)
+    copies = Counter("".join(c.text.split()) for c in chunks if len(c.text.strip()) >= 20)
+    recent = await Turn.filter(
+        Q(session__kb_id=kb_id) | Q(session__kb_id__startswith="all:"),
+        session__tenant=actor.tenant,
+    ).order_by("-id").limit(200).values("question", "result", "request_id", "session__kb_id")
+    hidden = await library.removed(actor.tenant, kb_id)
+    counts, gaps, times, ids = Counter(), Counter(), [], []
+    for item in recent:
+        sources = [c for c in item["result"]["citations"] if c["kb_id"] == kb_id]
+        if item["session__kb_id"] != kb_id and not sources:
+            continue
+        if any(c["doc_id"] in hidden for c in sources):
+            continue
+        result = item["result"]
+        info = result.get("agent") or {}
+        outcome = info.get("outcome") or result["status"]
+        if outcome == "guide":
+            continue
+        counts[outcome] += 1
+        ids.append(item["request_id"])
+        if info.get("elapsed_ms") is not None:
+            times.append(info["elapsed_ms"])
+        if outcome in ("partial", "refused", "conflict"):
+            topics = set(re.findall("住宿|报销|出差|年假|年休假|病假|婚假|质保|保修|故障|请假|工资|离职|培训|考勤|ERR-", item["question"]))
+            gaps.update(topics or {"其他"})
+    votes = await Feedback.filter(request_id__in=ids).values_list("rating",flat=True) if ids else []
+    return dict(documents=len(docs), chunks=len(chunks), failed=sum(d["status"]=="failed" for d in docs),
+                duplicate=sum(n-1 for n in copies.values()), total=len(ids), outcomes=counts,
+                gaps=gaps.most_common(5), average=round(sum(times)/len(times)) if times else None,
+                positive=votes.count("up"), votes=len(votes))

@@ -1,4 +1,5 @@
 <script setup>
+import QualityPanel from './QualityPanel.vue'
 import { ref, onMounted, onUnmounted } from 'vue'
 import { FileText, Upload } from 'lucide-vue-next'
 import { get, remove, uploadDocument } from '../api.js'
@@ -108,6 +109,7 @@ function discard(item) {
       <span>第 {{ page }} 页，共 {{ Math.ceil(total/10) }} 页</span>
       <button class="ghost" :disabled="busy || page * 10 >= total" @click="run(null, page+1)">下一页</button>
     </div>
+    <QualityPanel v-if="!unavailable" :kb="library.id"/>
     <div class="admin-actions">
       <button class="ghost" @click="emit('close')">{{ created && !items.length ? '稍后上传' : '完成' }}</button>
     </div>

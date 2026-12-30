@@ -56,3 +56,23 @@ dialog::backdrop { background:#14151c4a }
 .delete-actions button { padding:8px 18px; border:1px solid var(--line); font-size:14px }
 .delete-actions .confirm-delete { background:#be3732; color:white; border-color:transparent }
 .delete-actions .confirm-delete:not(:disabled):hover { background:#a32925 }
+
+.estimate{max-width:510px;background:var(--bare);padding:16px 21px;border-radius:16px;border:1px solid var(--line);margin:14px 0 18px}
+.estimate header,.estimate dl div{display:flex;justify-content:space-between;gap:14px;align-items:center}
+.estimate header{font-weight:600;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:6px}
+.estimate header button{font-size:13px;font-weight:400}
+.estimate dl div{padding:5px 0}
+.estimate dt{color:var(--secondary)}
+.estimate dd{text-align:right;font-variant-numeric:tabular-nums}
+.estimate dl div:nth-last-child(-n+2) dd{font-weight:650;color:var(--accent)}
+.followups{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
+.followups button{font-size:13px;border:1px solid var(--edge);padding:7px 13px;border-radius:22px}
+.present{--measure:900px}
+.present .answer,.present .question,.present .estimate{font-size:19px}
+.present .rating,.present .usage-btn,.present .menu,.present aside{display:none}
+.top-actions [aria-pressed=true]{background:var(--tint);color:var(--accent)}
+@media print{
+  .shell aside,.shell .topbar,.composer,.rating,.agent-log,.followups,.estimate button,.dock{display:none!important}
+  html,body,#app,.shell,.workspace,.feed{display:block!important;overflow:visible!important;height:auto!important;color:black!important;background:white!important}
+  .estimate,.cite,.question{break-inside:avoid}
+}
