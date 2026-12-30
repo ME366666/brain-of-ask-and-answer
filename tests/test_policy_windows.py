@@ -108,11 +108,12 @@ def test_deadline_focus_and_new_question():
 
 
 def test_no_silent_demo_on_new_install(tmp_path):
+    # Supplying a teacher-data directory explicitly selects verified local exports.
+    folder=tmp_path/"teacher-data"
+    folder.mkdir()
     with pytest.raises(SystemExit):
         prepare(root=tmp_path)
     assert not (tmp_path/".env.course").exists()
-    folder=tmp_path/"teacher-data"
-    folder.mkdir()
     for name in ("ai_rag", "ai_rag_vector"):
         copy=folder/(name+"(1).sql")
         copy.write_text("wrong",encoding="utf8")

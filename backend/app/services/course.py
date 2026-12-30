@@ -47,8 +47,32 @@ async def catalog():
     return await rows("SELECT id,name,description,create_user_id FROM knowledge_base WHERE status='正常'")
 
 
+async def retire_legacy_seed():
+    """Hide only the unmodified, registered duplicate. Preserve uploads and history."""
+    if await rows("SELECT id FROM knowledge_base WHERE description='虚构演示数据' AND status='正常'"):
+        raise RuntimeError("检测到旧演示库，请按 docs/课程双库.md 切换到独立课程卷。")
+    if not await rows("SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() "
+                      "AND table_name='qa_seed_registry'"):
+        return
+    seeds = await rows("SELECT b.id FROM knowledge_base b JOIN qa_seed_registry r ON r.kb_id=b.id "
+                       "WHERE r.seed_name='enterprise-v1' AND b.name='企业实训资料' AND b.status='正常'")
+    for seed in seeds:
+        kb = str(seed["id"])
+        if config.course_hub_id("demo", kb):
+            continue
+        from ..ai.local import enterprise
+        from .course_search import chunks
+        expected = sorted((c.title, c.text) for c in enterprise())
+        actual = sorted((c.title, c.text) for c in await chunks("demo", kb))
+        if actual == expected:
+            await write("UPDATE knowledge_base SET status='停用' WHERE id=%s "
+                        "AND (SELECT COUNT(*) FROM knowledge_document WHERE kb_id=%s)=4 "
+                        "AND (SELECT COUNT(*) FROM knowledge_chunk WHERE kb_id=%s)=125", kb, kb, kb)
+
+
 async def sync_catalog():
     from ..models.knowledge_base import KnowledgeBase
+    await retire_legacy_seed()
     # Only metadata, never provider keys from the teacher export.
     for mid, kind, name, dim, protocol in [
         (1, "对话模型", "qwen-plus", None, "OpenAI兼容"),

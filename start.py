@@ -15,10 +15,20 @@ os.chdir(ROOT)
 os.environ.setdefault("PYTHONUTF8", "1")
 parser = argparse.ArgumentParser()
 parser.add_argument("--test", action="store_true")
+parser.add_argument("--offline", action="store_true", help="Run the legacy SQLite test environment")
+parser.add_argument("--check", action="store_true", help="Initialize and verify the course databases")
 parser.add_argument("--setup", action="store_true")
 parser.add_argument("--no-browser", action="store_true")
-parser.add_argument("--port", type=int, default=8000)
+parser.add_argument("--port", type=int, default=int(os.getenv("COURSE_APP_PORT", "8000")))
 args = parser.parse_args()
+if not (args.test or args.setup or args.offline):
+    os.environ["COURSE_APP_PORT"] = str(args.port)
+    options = [flag for flag in ("--no-browser", "--check") if flag in sys.argv[1:]]
+    raise SystemExit(subprocess.call([sys.executable, "-m", "scripts.course_start", *options]))
+if args.check:
+    parser.error("--check requires the course profile")
+if args.offline:
+    os.environ["QA_PROFILE"] = "offline"
 if args.test:
     os.environ["QA_AGENTIC"] = "off"
 else:

@@ -87,14 +87,13 @@ def keyword(req, docs):
             for rank, i in enumerate(order[:req.top_k], 1) if scores[i] > 0]
 
 
-async def nearest(kb, vector, limit, docs, *, demo=False):
-    table = "demo_chunk_vector" if demo else "knowledge_chunk_vector"
+async def nearest(kb, vector, limit, docs):
     by_id = {(int(d.chunk_id), int(d.doc_id)): d for d in docs if d.kb_id == kb}
     db = await asyncpg.connect(config.VECTOR_DSN, timeout=5, command_timeout=15)
     try:
         hits = await db.fetch(
             "SELECT chunk_id,document_id,content,1-(embedding <=> $1::text::vector) AS score "
-            f"FROM {table} WHERE kb_id=$2 AND embedding IS NOT NULL "
+            "FROM knowledge_chunk_vector WHERE kb_id=$2 AND embedding IS NOT NULL "
             "AND chunk_id=ANY($3::integer[]) ORDER BY score DESC,chunk_id LIMIT $4",
             vector, int(kb), [c for c, _ in by_id], limit)
     finally:
@@ -119,12 +118,6 @@ async def search(req, *, hypothesis=None):
             vector = await nearest(req.kb_id, await embed(req.query), req.top_k, docs)
         except (asyncpg.PostgresError, httpx.HTTPError, OSError, ValueError, KeyError, IndexError, TypeError) as error:
             raise ValueError("Course embedding retrieval unavailable") from error
-    elif docs and config.DEMO_VECTORS:
-        from ..ai.demo_vectors import features
-        query = features(req.query)
-        if any(query):
-            hits = await nearest(req.kb_id, str(query), req.top_k, docs, demo=True)
-            vector = [h for h in hits if h.score > 0]
     return SearchOut(request_id=req.request_id, bm25=bm25, vector=vector)
 
 

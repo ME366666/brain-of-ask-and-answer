@@ -112,3 +112,23 @@ def test_mapped_chat_history_and_evaluation(client, mapped, monkeypatch):
         assert client.get(path).status_code == 409
         redacted = client.get(f"/api/sessions/{sid}/messages").json()[0]["result"]
         assert redacted["status"] == "refused" and not redacted["citations"]
+
+
+def test_all_course_scopes_retrieve_from_hub_without_local_reads(mapped, monkeypatch):
+    ids = ["206", "207", "208"]
+    mapping = {k: str(uuid4()) for k in ids}
+    monkeypatch.setattr(config, "BGE_COURSE", True)
+    monkeypatch.setattr(config, "TASK1_BASES", {"demo": mapping})
+    monkeypatch.setattr(library, "rows", AsyncMock(side_effect=AssertionError("unexpected local retrieval")))
+    seen = set()
+
+    async def remote(req):
+        seen.add(knowledge_hub.mapped(req.tenant_id, req.kb_id))
+        return SearchOut(request_id=req.request_id, bm25=[], vector=[])
+
+    monkeypatch.setattr(retrieval, "remote_search", remote)
+    actor = Identity(tenant_id="demo", user_id="test", kb_ids=ids)
+    work = agent.Work({"actor": actor, "kb_id": "__all__", "scopes": ids, "request_id": "r"},
+                      online=False, tasks=["年假提前几天申请？"], pending=[0])
+    asyncio.run(agent.retrieve(work))
+    assert seen == set(mapping.values())

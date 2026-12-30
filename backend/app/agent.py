@@ -184,7 +184,7 @@ async def across_libraries(w):
 
     if w.stay:
         return calculate_stay(w, corpora.get(config.ENTERPRISE_ID) or [])
-    if w.annual and any(corpora.values()):
+    if w.annual and all(v is not None for v in corpora.values()) and any(corpora.values()):
         rows = [row for group in corpora.values() if group for row in group]
         w.batches = {i: (None, leave.select(rows, i)) for i in w.pending}
         w.exact.update(w.pending)
@@ -217,7 +217,7 @@ async def across_libraries(w):
                 targets.append(kb)
             else:
                 exact.extend(tables.eligible(task, selected) if kb == config.ENTERPRISE_ID else selected)
-        if exact:
+        if exact and all(corpora[k] is not None for k in targets):
             w.exact.add(i)
             w.batches[i] = None, exact
             continue
@@ -231,7 +231,7 @@ async def across_libraries(w):
             hypothesis = await asyncio.to_thread(hyde.hypothesis, task)
         hits = await asyncio.gather(*(search(k, q, hypothesis if q == task else "")
                                       for q in group for k in targets))
-        docs = retrieval.fused(hits)
+        docs = exact + retrieval.fused(hits)
         docs = [c for c in docs if c.kb_id != config.ENTERPRISE_ID or tables.eligible(task, [c])]
         # Local scores are normalized per library. Avoid boosting the first library.
         w.batches[i] = hits, docs

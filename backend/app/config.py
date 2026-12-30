@@ -67,7 +67,6 @@ MAX_CALLS = 6
 # Bound to a numeric MySQL ID during course startup. SQLite uses its own ID.
 ENTERPRISE_ID = "enterprise"
 BGE_COURSE = COURSE and os.getenv("QA_DUAL_BGE") == "1"
-DEMO_VECTORS = COURSE and os.getenv("COURSE_DEMO_VECTORS") == "1"
 DASH_ON = COURSE and not BGE_COURSE and os.getenv("COURSE_ONLINE") == "1"
 workspace = os.getenv("DASHSCOPE_WORKSPACE", "").strip() if COURSE else ""
 if workspace and not re.fullmatch("[a-zA-Z0-9-]+", workspace):

@@ -1,79 +1,75 @@
 """Run only on the disposable two-database fixture, never on the working catalog."""
-import os, secrets
+import os
+import secrets
+from urllib.parse import urlsplit
+
+import asyncpg
 from dotenv import dotenv_values
 from fastapi.testclient import TestClient
+
 if not __debug__:
     raise SystemExit("Tests require assertions")
-env=dotenv_values("data/qa-isolated/.env.course")
-from urllib.parse import urlsplit
-if any((u.hostname, u.port) != ("127.0.0.1", port) for u,port in (
-    (urlsplit(env.get("DB_URL", "")), 13307), (urlsplit(env.get("VECTOR_DSN", "")), 15433))):
+env = dotenv_values("data/qa-isolated/.env.course")
+if any((u.hostname, u.port) != ("127.0.0.1", port) for u, port in (
+    (urlsplit(env.get("DB_URL", "")), 13307), (urlsplit(env.get("VECTOR_DSN", "")), 15433)
+)):
     raise SystemExit("Only use the local isolated test volumes")
-os.environ.update(env,QA_PROFILE='course',QA_DUAL_BGE='1',QA_COURSE_GENERATION='extract',COURSE_ONLINE='0', LANGCHAIN_TRACING_V2='false',LANGSMITH_TRACING='false')
+os.environ.update(env, TASK1_KB_MAP="{}", QA_PROFILE="course", QA_DUAL_BGE="1",
+                  QA_COURSE_GENERATION="extract", COURSE_ONLINE="0", LANGCHAIN_TRACING_V2="false",
+                  LANGSMITH_TRACING="false")
+
 from backend.app.main import app
 from backend.app import config
 from backend.app.services import course_search
-import asyncpg
+
+assert config.DB_URL == env["DB_URL"] and config.VECTOR_DSN == env["VECTOR_DSN"]
+
+
 def main():
     with TestClient(app) as c:
-        kb=config.ENTERPRISE_ID
-        print(c.get('/api/health').json(),flush=True)
         def login():
-            creds=dict(username="qa"+secrets.token_hex(5),password=secrets.token_hex(18))
-            assert c.post('/api/auth/register',json=creds).json()['code']=='200'
-            token=c.post('/api/auth/login',json=creds).json()['data']['access_token']
-            return {'token':token}
-        h=login()
-        q={'kb_id':kb,'question':'ERR-3011 如何处理？'}
-        assert kb in c.get('/api/auth/me',headers=h).json()['data']['kb_ids']
-        def ask(q,sid=None,headers=h):
-            r=c.post('/api/chat',headers=headers,json=dict(kb_id=kb,question=q,session_id=sid)).json()
-            assert r['code']=='200',str(r)[:150]
-            return r['data']
-        result=ask(q['question'])
-        print(result['status'],result['answer'][:90],flush=True)
-        assert result['status']=='answered' and result["agent"]["calls"]==0
-        assert "ERR-3011" in ask("那它影响采集吗？",result["session_id"])["answer"]
-        docs=c.portal.call(course_search.chunks,"demo",kb)
-        assert len(docs)==125 and len(set(d.doc_id for d in docs))==4
-        async def dbcheck():
-            pg=await asyncpg.connect(config.VECTOR_DSN)
-            try:
-                vec=await pg.fetch("select doc_id,chunk_id,vector_dims(embedding) as dim from qa_bge_chunks where kb_id=$1",kb)
-                assert len(vec)==125 and {(x["doc_id"],x["chunk_id"],x["dim"]) for x in vec}=={(x.doc_id,x.chunk_id,512) for x in docs}
-            finally:await pg.close()
-        c.portal.call(dbcheck)
-        print("DB, shared access & follow-up OK", flush=True)
-        from scripts.check_enterprise import CASES
-        tests=[(q,terms,None) for q,*terms in CASES]
-        for doc in docs:
-            if not doc.title.endswith(".xlsx"):continue
-            fields=dict(x.split("：",1) for x in doc.text.split(" | "))
-            key=fields.get("故障代码")
-            question=(key+" 的触发条件是什么，如何处理？" if key else
-                      fields["指示灯"]+"灯"+fields["状态"]+"是什么意思？")
-            tests.append((question,[doc.text],doc.location))
-        assert len(tests)==90
-        other=login()
-        errors=[]
-        for index,(q,terms,loc) in enumerate(tests,1):
-            a=ask(q)
-            refs=a["citations"]
-            valid=(a["status"]==("answered" if terms else "refused") and bool(refs)==bool(terms)
-                   and all(s in a["answer"] for s in terms) and a["agent"]["outcome"]!="partial"
-                   and not a["agent"]["calls"] and (not loc or [r["location"] for r in refs]==[loc]))
-            for j,ref in enumerate(refs,1):
-                path=f"/api/citations/{a['request_id']}/{j}"
-                citation=c.get(path,headers=h).json()
-                assert citation["code"]=="200" and citation["data"]["text"]==ref["text"]
-                assert c.get(path,headers=other).json()["code"] in {"403","404"}
-                assert ref["kb_id"]==kb and ref["text"] in a["answer"]
-            if not valid:
-                errors.append(index)
-                print("Failed",index,q,a["status"],a["answer"][:50],flush=True)
-            if index%10==0:print("checked",index,flush=True)
-        print("dual",len(tests)-len(errors),"/",len(tests))
-        assert not errors,errors
+            creds = dict(username="qa" + secrets.token_hex(5), password=secrets.token_hex(18))
+            assert c.post("/api/auth/register", json=creds).json()["code"] == "200"
+            token = c.post("/api/auth/login", json=creds).json()["data"]["access_token"]
+            return {"token": token}
 
-if __name__=="__main__":
+        h, other = login(), login()
+        ids = c.get("/api/auth/me", headers=h).json()["data"]["kb_ids"]
+        assert set(ids) == {"206", "207", "208"}
+
+        async def verify():
+            pg = await asyncpg.connect(config.VECTOR_DSN)
+            try:
+                for kb, count, files in (("206", 26, 4), ("207", 42, 4), ("208", 42, 3)):
+                    docs = await course_search.chunks("demo", kb)
+                    assert len(docs) == count and len({d.doc_id for d in docs}) == files
+                    rows = await pg.fetch(
+                        "SELECT document_id,chunk_id,content,vector_dims(embedding) AS dim "
+                        "FROM knowledge_chunk_vector WHERE kb_id=$1", int(kb))
+                    assert {(str(r["document_id"]), str(r["chunk_id"]), r["content"].strip(), r["dim"])
+                            for r in rows} == {(d.doc_id, d.chunk_id, d.text, 1024) for d in docs}
+            finally:
+                await pg.close()
+
+        c.portal.call(verify)
+        for kb, question, expected in [
+            ("206", "ERR-3011 如何处理？", "ERR-3011"),
+            ("207", "年休假需要提前几天申请？", "5 个工作日"),
+            ("207", "病假须提供哪些材料？", "挂号记录"),
+            ("208", "整机质保多长时间？", "24 个月"),
+        ]:
+            response = c.post("/api/chat", headers=h, json=dict(kb_id=kb, question=question)).json()
+            assert response["code"] == "200", response.get("msg")
+            answer = response["data"]
+            print(kb, question, answer["status"], answer["answer"][:100], flush=True)
+            assert answer["status"] == "answered" and expected in answer["answer"]
+            assert answer["citations"] and not answer["agent"]["calls"]
+            for i, ref in enumerate(answer["citations"], 1):
+                path = f"/api/citations/{answer['request_id']}/{i}"
+                assert ref["kb_id"] == kb and c.get(path, headers=h).json()["data"]["text"] == ref["text"]
+                assert c.get(path, headers=other).json()["code"] in {"403", "404"}
+        print("Course documents, vectors, answers and private citations OK")
+
+
+if __name__ == "__main__":
     main()

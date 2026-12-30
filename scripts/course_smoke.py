@@ -1,11 +1,8 @@
 """Exercise course persistence against a disposable MySQL clone on port 13307."""
-import os
 import secrets
-from urllib.parse import urlsplit
 from uuid import uuid4
 
 import asyncpg
-from dotenv import dotenv_values
 from fastapi.testclient import TestClient
 
 
@@ -54,18 +51,7 @@ def check_hub(c, kb):
 
 
 def main():
-    isolated = os.getenv("QA_ISOLATED_TEST") == "1"
-    env = dotenv_values("data/qa-isolated/.env.course" if isolated else ".env.course")
-    if isolated:
-        from scripts.check_dual_qa import config as test_config
-        assert test_config.DB_URL == env["DB_URL"] and test_config.VECTOR_DSN == env["VECTOR_DSN"]
-    url = urlsplit(env["DB_URL"])
-    if url.hostname != "127.0.0.1" or url.port != (13307 if isolated else 13306):
-        raise SystemExit("Expected local course compose settings")
-    os.environ.update(QA_PROFILE="course", TASK1_KB_MAP="{}", DB_URL=env["DB_URL"].replace(":13306/", ":13307/"),
-                      COURSE_ONLINE="0", DASHSCOPE_API_KEY="", GENERATION_MODE="extract")
-    from backend.app.main import app
-    from backend.app import config
+    from scripts.check_dual_qa import app, config
     from backend.app.services import course, course_search
     account = dict(username="smoke-" + uuid4().hex, password=secrets.token_urlsafe(32))
     kb = "207"
@@ -86,11 +72,10 @@ def main():
             docs = await course_search.chunks("demo", kb)
             pg = await asyncpg.connect(config.VECTOR_DSN)
             try:
-                table = "demo_chunk_vector" if config.DEMO_VECTORS else "knowledge_chunk_vector"
-                seed = await pg.fetchval(f"SELECT embedding::text FROM {table} WHERE kb_id=207 LIMIT 1")
+                seed = await pg.fetchval("SELECT embedding::text FROM knowledge_chunk_vector WHERE kb_id=207 LIMIT 1")
             finally:
                 await pg.close()
-            hits = await course_search.nearest(kb, seed, 5, docs, demo=config.DEMO_VECTORS)
+            hits = await course_search.nearest(kb, seed, 5, docs)
             assert len(hits) == 5 and hits[0].score > .999
 
         c.portal.call(check_vectors)

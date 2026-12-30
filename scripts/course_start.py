@@ -72,7 +72,7 @@ def main():
     # Use exactly the file passed to Compose, not unrelated shell credentials.
     for name in ("MYSQL_PASSWORD", "MYSQL_ROOT_PASSWORD", "POSTGRES_PASSWORD", "DB_URL", "VECTOR_DSN",
                  "QA_JWT_SECRET", "QA_COURSE_GENERATION", "SEARCH_MODE", "TASK1_URL", "TASK1_KB_MAP", "VECTOR_STORE", "RETRIEVAL_ENGINE", "QA_AGENTIC",
-                 "COURSE_DEMO_VECTORS", "COURSE_ONLINE", "DASHSCOPE_API_KEY", "DASHSCOPE_WORKSPACE", "EVALUATION_TOKEN", "EVALUATION_KBS"):
+                 "COURSE_ONLINE", "DASHSCOPE_API_KEY", "DASHSCOPE_WORKSPACE", "EVALUATION_TOKEN", "EVALUATION_KBS"):
         os.environ.pop(name, None)
     os.environ.update(QA_AGENTIC="on", COURSE_ONLINE="0", QA_ALLOW_DEMO="0", ENTITY_REVIEW="rules")
     models = ROOT / "data/models"
@@ -85,6 +85,7 @@ def main():
     if (ROOT / ".env.hub").is_file():
         run("docker", "compose", "--env-file", ".env.hub", "-f", "compose.hub.yaml",
             "up", "-d", "--wait", "--wait-timeout", "180", "--pull", "never")
+        run(PYTHON, "-m", "scripts.hub_course", "--apply", "--startup")
     run(PYTHON, "-m", "scripts.dual_check")
     if "--check" in sys.argv:
         return
